@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\User;
+use DomainException;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
+use professionalweb\IntegrationHub\Connections\ConnectionNetwork;
+use professionalweb\IntegrationHub\Connections\ExternalConnection;
+use professionalweb\IntegrationHub\ValueMapper\Models\ValueMap;
+use professionalweb\lms\Common\Abstractions\EntityRepository;
+use professionalweb\lms\Common\Interfaces\Models\Model;
+use professionalweb\lms\Common\Interfaces\Repositories\Repository;
+use SocialiteProviders\Manager\SocialiteWasCalled;
+use SocialiteProviders\VKontakte\VKontakteExtendSocialite;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(ConnectionNetwork::class, fn () => new ConnectionNetwork(
+            fn (string $owner): bool => in_array($owner, config('workflows.integration_operators'), true)
+                || User::where('uuid', $owner)->where('can_use_own_connections', true)->exists()
+        ));
+        // The locked EventData contract still imports the shared model under its former LMS namespace.
+        if (! interface_exists(Model::class)) {
+            class_alias(\professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Models\Model::class, Model::class);
+        }
+        if (! interface_exists(Repository::class)) {
+            class_alias(\professionalweb\IntegrationHub\IntegrationHubDB\Interfaces\Repositories\Repository::class, Repository::class);
+        }
+        if (! class_exists(EntityRepository::class)) {
+            class_alias(\professionalweb\IntegrationHub\IntegrationHubDB\Abstractions\EntityRepository::class, EntityRepository::class);
+        }
+    }
+
+    public function boot(): void
+    {
+        $primarySite = parse_url(config('app.url'), PHP_URL_HOST);
+        $sites = [$primarySite, ...config('app.host_aliases')];
+        Route::pattern('hubSite', implode('|', array_map(fn (string $host): string => preg_quote($host), $sites)));
+        URL::defaults(['hubSite' => $primarySite]);
+        Event::listen(RouteMatched::class, function (RouteMatched $event) use ($primarySite): void {
+            // Use the matched site for links, leaving only path parameters for controllers.
+            URL::defaults(['hubSite' => $event->route->parameter('hubSite', $primarySite)]);
+            $event->route->forgetParameter('hubSite');
+        });
+
+        Gate::define('manage-tariffs', fn (User $user): bool => in_array($user->uuid, config('billing.admins'), true));
+        Gate::define('manage-integration-access', fn (User $user): bool => in_array($user->uuid, config('workflows.access_admins'), true));
+        Gate::define('use-private-connection-endpoints', fn (User $user): bool => $user->can_use_own_connections
+            || in_array($user->uuid, config('workflows.integration_operators'), true));
+        Gate::define('contact-connection', function (User $user, ExternalConnection $connection): Response {
+            if ($connection->owner_id !== $user->uuid) {
+                return Response::denyAsNotFound();
+            }
+            try {
+                app(ConnectionNetwork::class)->assertAllowed($connection);
+            } catch (DomainException $exception) {
+                return Response::deny($exception->getMessage());
+            }
+
+            return Response::allow();
+        });
+        $this->app['events']->listen(SocialiteWasCalled::class, VKontakteExtendSocialite::class);
+        ValueMap::addGlobalScope('workflowOwner', function (Builder $query): void {
+            if ($owner = Context::getHidden('workflow_owner')) {
+                $query->where('owner_id', $owner);
+            }
+        });
+        ValueMap::creating(function (ValueMap $map): void {
+            if ($owner = Context::getHidden('workflow_owner')) {
+                $map->owner_id = $owner;
+            }
+        });
+    }
+}

@@ -1,0 +1,293 @@
+import './fields.js';
+import {buildMapping, mappingRows, objectPaths, schemaFields} from './mapping.js';
+
+export function propertiesPanel() {
+    return {
+        selectedNode: null,
+        mobilePanel: '',
+        edge: {}, fields: [], edgeError: '',
+        runMode: 'preview', runInputTemplate: null, sampleNodes: [], busy: false, runError: '', result: null,
+        webhookToken: '', hasToken: false, tokenBusy: false, tokenMessage: '', history: [], historyMessage: '',
+        mappings: [], mappingSources: [], mappingError: '', nextRow: 0,
+        toolCatalogs: {}, toolLoading: {}, toolErrors: {},
+        connectionChoices: {}, connectionError: '',
+        optionKey: null, optionTitle: '', optionError: '', lastPaths: {},
+
+        init() {
+            this.hasToken = document.getElementById('workflow-form').dataset.hasToken === '1';
+            document.addEventListener('flow:node-selected', ({detail}) => {
+                this.selectedNode = detail ? structuredClone(detail) : null;
+            });
+            for (const name of ['created', 'clicked']) {
+                document.addEventListener('flow:connection-' + name, ({detail}) => {
+                    this.openConnection(detail.from, detail.to, name === 'created');
+                });
+            }
+            document.addEventListener('flow:added', () => { this.mobilePanel = ''; });
+        },
+
+        subsystem(id) { return window.flowEditor?.subsystems.find((item) => item.id === id); },
+        edgeLabel(from, to) { return window.flowEditor?.edgeLabel(from, to); },
+        orderedTargets() {
+            const rules = this.selectedNode.condition.map(rule => rule.result?.[0]).filter(Boolean);
+            return [...rules, ...this.selectedNode.next.filter(id => !rules.includes(id))];
+        },
+        setOption(key, value) {
+            if (key === 'connection_id' && value !== this.selectedNode._process_options[key]
+                && this.selectedNode.subsystem === 'mcp-call-tool') {
+                delete this.selectedNode._process_options.tool;
+            }
+            this.selectedNode._process_options[key] = value;
+            window.flowEditor.updateNode(this.selectedNode.id, {_process_options: JSON.parse(JSON.stringify(this.selectedNode._process_options))});
+        },
+        async loadTools(id) {
+            if (!id || this.toolLoading[id]) { return; }
+            this.toolLoading[id] = true;
+            this.toolErrors[id] = '';
+            try {
+                const form = document.getElementById('workflow-form');
+                const response = await fetch(form.dataset.tools.replace('CONNECTION_ID', encodeURIComponent(id)), {
+                    method: 'POST', headers: {Accept:'application/json', 'X-CSRF-TOKEN':form.elements._token.value},
+                });
+                const result = await response.json();
+                if (!response.ok) { throw new Error(result.message || 'Не удалось получить инструменты.'); }
+                this.toolCatalogs[id] = result;
+                if (!result.length) { this.toolErrors[id] = 'Сервер не предоставил инструментов.'; }
+            } catch (error) {
+                this.toolErrors[id] = error.message;
+            } finally {
+                this.toolLoading[id] = false;
+            }
+        },
+        async refreshConnections() {
+            this.connectionError = '';
+            try {
+                const response = await fetch(document.getElementById('workflow-form').dataset.catalog, {headers: {Accept:'application/json'}});
+                if (!response.ok) { throw new Error(); }
+                for (const block of await response.json()) {
+                    const option = block.options?.connection_id;
+                    if (option?.kind) { this.connectionChoices[option.kind] = option.choices; }
+                }
+            } catch {
+                this.connectionError = 'Не удалось обновить список подключений.';
+            }
+        },
+        selectedTool() {
+            const options = this.selectedNode?._process_options ?? {};
+            return this.toolCatalogs[options.connection_id]?.find(tool => tool.name === options.tool);
+        },
+        setLabel(label) {
+            const node = window.flowEditor.nodes.get(this.selectedNode.id);
+            node._ui.label = label;
+            window.flowEditor.element(node.id).querySelector('strong').textContent = label || this.subsystem(node.subsystem)?.name || node.subsystem;
+            window.flowEditor.renderConnections();
+        },
+        templateValue() {
+            const raw = window.flowEditor?.inputNode()?._ui.inputTemplate;
+            if (typeof raw === 'string') {
+                try {
+                    const value = JSON.parse(raw);
+                    if (value && typeof value === 'object') { return value; }
+                } catch { /* Older editor metadata may not contain a usable input example. */ }
+            }
+            return {};
+        },
+        openFields(key, title) {
+            this.optionKey = key;
+            this.optionTitle = title;
+            this.optionError = '';
+            const node = this.selectedNode;
+            const isMap = key === 'map' && ['mapper','default-values'].includes(node.subsystem);
+            const list = this.subsystem(node.subsystem)?.options?.[key]?.type === 'list';
+            const value = key === null ? this.templateValue() : node._process_options[key] ?? (list && !isMap ? [] : {});
+            this.$refs.optionFields.setValue(value, {
+                allowList:!isMap,
+                layout:isMap ? {keyLabel:'Путь поля', replacements:node.subsystem === 'mapper'} : {},
+            });
+            this.$refs.optionDialog.showModal();
+        },
+        applyFields() {
+            try {
+                const value = this.$refs.optionFields.readValue();
+                if (this.optionKey === null) {
+                    const ui = window.flowEditor.nodes.get(this.selectedNode.id)._ui;
+                    ui.inputTemplate = JSON.stringify(value);
+                    this.selectedNode._ui.inputTemplate = ui.inputTemplate;
+                } else { this.setOption(this.optionKey, value); }
+                this.$refs.optionDialog.close();
+            } catch (error) { this.optionError = error.message; }
+        },
+        mappingRows,
+        isInputNode(id) { return window.flowEditor?.inputNode()?.id === id; },
+        openMapping() {
+            const editor = window.flowEditor;
+            this.mappings = mappingRows(this.selectedNode._mapping).map(row => ({...row, key:++this.nextRow}));
+            const upstream = editor.ancestors(this.selectedNode.id);
+            upstream.delete(this.selectedNode.id);
+            const sources = new Set(['original', ...upstream, ...this.mappings.map(row => row.source)]);
+            this.mappingSources = [...sources].map(id => {
+                const node = editor.nodes.get(id);
+                const name = node?._ui.label || this.subsystem(node?.subsystem)?.name;
+                return {id, name:id === 'original' ? 'Входные данные процесса' : name ? name + ' · ' + id : id};
+            });
+            this.mappingError = '';
+            this.$refs.mappingDialog.showModal();
+        },
+        addMapping() {
+            this.mappings.push({key:++this.nextRow, source:'original', field:'', mode:'field', target:''});
+        },
+        sourcePaths(source) {
+            const editor = window.flowEditor;
+            const paths = new Set(Object.hasOwn(this.lastPaths, source) ? this.lastPaths[source] : []);
+            if (source === 'original') {
+                objectPaths(this.templateValue()).forEach(path => paths.add(path));
+                for (const node of editor.nodes.values()) {
+                    const used = [...Object.keys(node._mapping ?? {}), ...node.condition.map(rule => rule.field)];
+                    used.filter(path => path?.startsWith('original.')).forEach(path => paths.add(path.slice(9)));
+                }
+            } else if (editor.nodes.has(source)) {
+                const node = editor.nodes.get(source);
+                if (['start','condition','mapper','default-values'].includes(node.subsystem)) {
+                    for (const row of mappingRows(node._mapping)) {
+                        if (row.target) { paths.add(row.target); }
+                    }
+                    if (this.isInputNode(source) && !Object.keys(node._mapping).length) {
+                        this.sourcePaths('original').forEach(path => paths.add(path));
+                    }
+                }
+                editor.availablePaths(source).filter(path => path.startsWith(source + '.')).forEach(path => paths.add(path.slice(source.length + 1)));
+            }
+            return [...paths];
+        },
+        targetPaths() {
+            if (this.selectedNode?.subsystem === 'mcp-call-tool') {
+                return Object.keys(this.selectedTool()?.inputSchema?.properties ?? {});
+            }
+            return schemaFields(this.subsystem(this.selectedNode?.subsystem)?.available_fields);
+        },
+        applyMapping() {
+            try {
+                const mapping = buildMapping(this.mappings);
+                this.selectedNode._mapping = mapping;
+                window.flowEditor.updateNode(this.selectedNode.id, {_mapping:mapping});
+                this.$refs.mappingDialog.close();
+            } catch (error) { this.mappingError = error.message; }
+        },
+
+        openConnection(from, to, isNew = false) {
+            const editor = window.flowEditor;
+            const rule = editor.getConnectionCondition(from, to);
+            this.edge = { from, to, isNew, conditional: !!rule || (isNew && editor.nodes.get(from).next.length > 1),
+                field: rule?.field ?? '', operation: rule?.operation ?? '=',
+                value: Array.isArray(rule?.value1) ? rule.value1.join(', ') : rule?.value1 ?? '' };
+            this.fields = [...new Set([...editor.availablePaths(from), ...this.sourcePaths('original').map(path => 'original.' + path)])];
+            this.edgeError = '';
+            this.$refs.edgeDialog.showModal();
+        },
+        saveEdge() {
+            const {from, to, conditional, field, operation, value} = this.edge;
+            const editor = window.flowEditor;
+            if (!conditional && editor.nodes.get(from).next.some(id => id !== to && !editor.getConnectionCondition(from, id))) {
+                this.edgeError = 'У этого блока уже есть переход без условия.';
+                return;
+            }
+            const rule = conditional ? { field: field.trim(), operation } : null;
+            if (conditional && !['empty','!|empty'].includes(operation)) {
+                rule.value1 = operation === 'in' ? String(value).split(',').map(v => v.trim()) : value;
+            }
+            editor.setConnectionCondition(from, to, rule);
+            this.edge.isNew = false;
+            this.$refs.edgeDialog.close();
+        },
+        cancelEdge() {
+            if (this.edge.isNew) {
+                window.flowEditor.disconnectNodes(this.edge.from, this.edge.to);
+                this.edge.isNew = false;
+            }
+        },
+        removeEdge() {
+            window.flowEditor.disconnectNodes(this.edge.from, this.edge.to);
+            this.edge.isNew = false;
+            this.$refs.edgeDialog.close();
+        },
+
+        async changeToken(revoke) {
+            if (this.hasToken && !window.confirm('Действующий ключ перестанет принимать запросы. Продолжить?')) { return; }
+            this.tokenBusy = true;
+            this.tokenMessage = '';
+            try {
+                const response = await fetch(document.querySelector('[data-token-url]').dataset.tokenUrl, {
+                    method: revoke ? 'DELETE' : 'POST',
+                    headers: {Accept:'application/json', 'X-CSRF-TOKEN':document.getElementById('workflow-form').elements._token.value},
+                });
+                if (!response.ok) { throw new Error(); }
+                this.webhookToken = (await response.json()).token ?? '';
+                this.hasToken = !!this.webhookToken;
+                this.tokenMessage = revoke ? 'Ключ отозван.' : '';
+            } catch { this.tokenMessage = 'Не удалось изменить ключ.'; }
+            finally { this.tokenBusy = false; }
+        },
+        async showHistory() {
+            this.history = [];
+            this.historyMessage = 'Загрузка…';
+            this.$refs.historyDialog.showModal();
+            try {
+                const response = await fetch(this.$refs.historyDialog.dataset.history, {headers:{Accept:'application/json'}});
+                if (!response.ok) { throw new Error(); }
+                this.history = await response.json();
+                this.historyMessage = this.history.length ? '' : 'Запусков пока нет.';
+            } catch { this.historyMessage = 'Не удалось загрузить журнал.'; }
+        },
+        openRun(mode) {
+            if (this.busy) { return; }
+            const template = this.templateValue();
+            const signature = JSON.stringify(template);
+            if (this.runInputTemplate !== signature) {
+                this.$refs.runInputs.setValue(template, {allowList:true});
+                this.runInputTemplate = signature;
+            }
+            this.sampleNodes = [...window.flowEditor.nodes.values()]
+                .filter(node => !['start','condition','default-values','mapper','execute-code'].includes(node.subsystem))
+                .map(node => ({id:node.id, name:node._ui.label || this.subsystem(node.subsystem)?.name || node.id}));
+            this.runMode = mode;
+            this.runError = '';
+            this.result = null;
+            this.$refs.runDialog.showModal();
+        },
+        async executeRun() {
+            if (this.busy) { return; }
+            const form = document.getElementById('workflow-form');
+            const preview = this.runMode === 'preview';
+            this.busy = true;
+            this.result = null;
+            this.runError = '';
+            try {
+                const body = {input:this.$refs.runInputs.readValue()};
+                if (preview) {
+                    body.nodes = window.flowEditor.exportData();
+                    const samples = [];
+                    for (const item of this.$refs.samples.querySelectorAll('[data-sample]')) {
+                        if (item.querySelector('input[type=checkbox]').checked) {
+                            samples.push([item.dataset.sample, item.querySelector('workflow-fields').readValue()]);
+                        }
+                    }
+                    body.samples = Object.fromEntries(samples);
+                }
+                const response = await fetch(preview ? form.dataset.preview : form.dataset.run, {
+                    method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.elements._token.value },
+                    body: JSON.stringify(body),
+                });
+                if (!response.headers.get('content-type')?.includes('application/json')) { throw new Error('Сервер не вернул результат. Обновите страницу и проверьте вход в систему.'); }
+                const data = await response.json();
+                if (!response.ok) { throw new Error(Object.values(data.errors ?? {}).flat()[0] ?? data.message); }
+                this.result = data;
+                this.lastPaths = Object.fromEntries([['original', objectPaths(body.input)], ...data.steps.map(step => [step.id, objectPaths(step.output)])]);
+                window.flowEditor.highlight(data.steps);
+                if (!preview) { document.dispatchEvent(new Event('flow:run-finished')); }
+            } catch (error) {
+                this.runError = error.message;
+            } finally { this.busy = false; }
+        },
+    };
+}
+

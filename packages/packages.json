@@ -1,0 +1,144 @@
+{
+  "packages": {
+    "professionalweb/integration-hub-db": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-db",
+        "description": "Data layer for integration hub",
+        "keywords": [
+          "laravel",
+          "proxy",
+          "integration",
+          "hub",
+          "db",
+          "datalayer"
+        ],
+        "license": "MIT",
+        "type": "library",
+        "minimum-stability": "dev",
+        "prefer-stable": true,
+        "require": {
+          "php": ">=8.4",
+          "laravel/framework": "^13.0",
+          "ramsey/uuid": "^4.0"
+        },
+        "require-dev": {},
+        "autoload": {
+          "classmap": [],
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\IntegrationHubDB\\": "src/"
+          }
+        },
+        "autoload-dev": {
+          "classmap": [
+            "tests/"
+          ]
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\IntegrationHubDB\\Providers\\IntegrationHubDBProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-db.zip",
+          "reference": "250c9d6531aad60fb7b3d3fd9cc84f80bf1d749bd61d01e74b7205e3467f16ca",
+          "shasum": "be19025e2588f111e61849caff9d64ba37ad458f"
+        }
+      }
+    },
+    "professionalweb/integration-hub-send-data": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-send-data",
+        "description": "Module for integration hub to send data to url",
+        "keywords": [
+          "laravel",
+          "proxy",
+          "integration",
+          "hub",
+          "send data"
+        ],
+        "license": "MIT",
+        "type": "library",
+        "minimum-stability": "dev",
+        "prefer-stable": true,
+        "require": {
+          "php": ">=8.4",
+          "professionalweb/integration-hub-connections": "dev-develop",
+          "professionalweb/integration-hub-common": "dev-develop"
+        },
+        "require-dev": {},
+        "autoload": {
+          "classmap": [],
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\SendData\\": "src/"
+          }
+        },
+        "autoload-dev": {
+          "classmap": []
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\SendData\\Providers\\SendDataProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-send-data.zip",
+          "reference": "d79c2fe3d8eb5ee367d35ef464b78fe5951776b5df42e94d78106a5416b0bbb0",
+          "shasum": "411adc22c72ebfe44bbee5626fc3375641167b94"
+        }
+      }
+    },
+    "professionalweb/integration-hub-telegram": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-telegram",
+        "description": "Telegram Bot integration for integration hub",
+        "keywords": [
+          "laravel",
+          "integration",
+          "hub",
+          "telegram"
+        ],
+        "license": "MIT",
+        "type": "library",
+        "minimum-stability": "dev",
+        "prefer-stable": true,
+        "require": {
+          "php": ">=8.4",
+          "laravel/framework": "^13.0",
+          "professionalweb/integration-hub-common": "dev-develop"
+        },
+        "require-dev": {},
+        "autoload": {
+          "classmap": [],
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\Telegram\\": "src/"
+          }
+        },
+        "autoload-dev": {
+          "classmap": []
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\Telegram\\Providers\\TelegramProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-telegram.zip",
+          "reference": "d27d306923d43c0758bfadfa52d38152f509883cd8c0cb34d9edabc00e9b5627",
+          "shasum": "6cff9d7c0604674d50cbe18e425af58d2e3b0190"
+        }
+      }
+    }
+  }
+}

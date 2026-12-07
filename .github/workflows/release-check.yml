@@ -1,0 +1,72 @@
+name: Release checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ihub_test
+          POSTGRES_PASSWORD: ihub_test
+          POSTGRES_DB: ihub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ihub_test -d ihub_test"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: ihub_test
+      DB_USERNAME: ihub_test
+      DB_PASSWORD: ihub_test
+      IHUB_TEST_SANDBOX: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pdo_sqlite, curl, sockets, mbstring, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked PHP dependencies
+        env:
+          GH_TOKEN: ${{ secrets.IHUB_PACKAGES_TOKEN }}
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.IHUB_PACKAGES_TOKEN }}"}}'
+        run: |
+          gh auth setup-git --hostname github.com
+          git config --global url."https://github.com/".insteadOf git@github.com:
+          composer validate --no-check-publish
+          composer install --prefer-dist --no-interaction --no-progress
+          composer check-platform-reqs
+      - name: Build and test the editor
+        run: |
+          npm ci
+          npm run build
+          node --test tests/Unit/*.test.js
+      - name: Run workflows on PostgreSQL and Docker
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          docker pull node:22-bookworm-slim
+          docker pull python:3.12-slim
+          php artisan route:list --path=flows
+          php artisan test --compact
+          php artisan test --compact tests/Integration/ConcurrentWebhookTest.php

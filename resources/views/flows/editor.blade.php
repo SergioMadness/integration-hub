@@ -1,0 +1,128 @@
+@extends('layouts.app')
+
+@section('content')
+<div x-data="propertiesPanel" class="workflow-editor flex h-dvh flex-col bg-white text-slate-800">
+    <form id="workflow-form" method="POST" autocomplete="off" action="{{ isset($flow) ? route('flows.update', $flow->id) : route('flows.store') }}"
+          data-catalog="{{ route('api.subsystems.index', ['current_flow' => $flow->id ?? null]) }}" data-preview="{{ route('flows.preview') }}"
+          data-tools="{{ route('api.connections.tools', ['connection' => 'CONNECTION_ID']) }}"
+          @isset($flow) data-node-statistics="{{ route('flows.node-statistics', $flow->id) }}" @endisset
+          data-has-token="{{ isset($flow) && $flow->webhook_token_hash ? 1 : 0 }}"
+          data-run="{{ isset($flow) && $flow->is_active ? route('flows.run', $flow->id) : '' }}" class="flex min-h-0 flex-1 flex-col">
+        @csrf
+        @isset($flow) @method('PUT') @endisset
+        <input type="hidden" name="publication_action" value="draft">
+        @isset($flow)<input type="hidden" name="editor_revision" value="{{ old('editor_revision', $flow->editor_revision) }}">@endisset
+        <input type="hidden" id="flow-data" name="flow_data" value="{{ old('flow_data', json_encode($initial)) }}">
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+            <div class="flex min-w-0 items-center gap-3">
+                <a href="{{ route('flows.index') }}" class="text-sm text-slate-500 hover:text-indigo-700">← Процессы</a>
+                <span aria-hidden="true" class="text-slate-300">/</span>
+                <input name="name" aria-label="Название процесса" placeholder="Название процесса" required maxlength="255"
+                       value="{{ old('name', $editing['name'] ?? (request('template') === 'orders' ? 'Маршрут заказа' : '')) }}" class="w-44 rounded px-2 py-1 font-semibold hover:bg-slate-50 focus:bg-white sm:w-64">
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                @isset($flow)<button type="button" class="wf-secondary" @click="showHistory()">Журнал</button>@endisset
+                <button type="button" class="wf-secondary" @click="openRun('preview')">Проверить схему</button>
+                @if(isset($flow) && $flow->is_active)
+                    <button type="button" class="wf-secondary" @click="openRun('live')">Запустить</button>
+                @endif
+                <button type="submit" disabled id="workflow-save" class="wf-secondary">Сохранить черновик</button>
+                <button type="submit" disabled id="workflow-publish" name="publication_action" value="publish" class="wf-primary">Опубликовать</button>
+            </div>
+        </header>
+        @if($errors->any())
+            <p class="border-b border-rose-200 bg-rose-50 px-5 py-2 text-sm text-rose-800" role="alert">{{ $errors->first() }}</p>
+        @endif
+        @if(session('success'))<p class="bg-emerald-50 px-5 py-1 text-sm text-emerald-800" role="status">{{ session('success') }}</p>@endif
+        <div class="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs md:hidden">
+            <button type="button" @click="mobilePanel = mobilePanel === 'palette' ? '' : 'palette'">Блоки</button>
+            <button type="button" @click="mobilePanel = mobilePanel === 'properties' ? '' : 'properties'">Свойства</button>
+        </div>
+        <div class="relative flex min-h-0 flex-1">
+            <aside class="workflow-panel left-0 w-52 border-r border-slate-200" :class="mobilePanel === 'palette' ? 'flex' : 'hidden md:flex'">
+                <div class="space-y-3 p-4">
+                    <h2 class="font-semibold">Блоки</h2>
+                    <input type="search" id="palette-search" aria-label="Найти модуль или блок" placeholder="Модуль или блок…" class="wf-input">
+                </div>
+                <div id="palette" class="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-live="polite">Загрузка…</div>
+                <p class="border-t border-slate-200 p-3 text-xs text-slate-500">Нажмите на блок или перетащите его на схему.</p>
+            </aside>
+            <div class="relative min-w-0 flex-1">
+                <div class="workflow-board absolute inset-0 overflow-auto" aria-label="Схема процесса">
+                    <div class="workflow-surface">
+                        <div id="flow-canvas" class="absolute origin-top-left" style="width:800px;height:600px">
+                            <svg id="flow-svg" class="pointer-events-none absolute inset-0 overflow-visible"></svg>
+                        </div>
+                    </div>
+                </div>
+                @include('flows._navigation')
+            </div>
+            <aside class="workflow-panel right-0 w-64 border-l border-slate-200" :class="mobilePanel === 'properties' ? 'flex' : 'hidden md:flex'">
+                <div class="border-b border-slate-200 p-4">
+                    <h2 class="mb-3 font-semibold">Процесс</h2>
+                    <div class="space-y-2 text-sm">
+                        @isset($flow)
+                            <a href="{{ route('flows.versions', $flow->id) }}" class="text-indigo-700 hover:underline">{{ $flow->published_version ? "Опубликована версия {$flow->published_version}" : 'Публикаций пока нет' }} · Версии</a>
+                            @if($flow->draft_definition !== null)<p>Открыт сохранённый черновик.</p>@endif
+                        @endisset
+                        <input type="hidden" name="is_active" value="0">
+                        <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $editing['is_active'] ?? true))> Активен после публикации</label>
+                        <input type="hidden" name="is_default" value="0">
+                        <label class="flex items-center gap-2"><input type="checkbox" name="is_default" value="1" @checked(old('is_default', $editing['is_default'] ?? false))> По умолчанию после публикации</label>
+                    </div>
+                </div>
+                @isset($flow)
+                    <details class="border-b border-slate-200 p-4 text-xs">
+                        <summary class="cursor-pointer font-semibold">Входящий webhook</summary>
+                        <div class="mt-3 space-y-2" data-token-url="{{ route('flows.webhook-token', $flow->id) }}">
+                            <label class="block">POST · JSON <input readonly class="wf-input" value="{{ route('flows.webhook', $flow->id) }}" @focus="$event.target.select()"></label>
+                            <p>Передайте объект JSON в теле запроса. Заголовок авторизации имеет формат <code>Authorization: Bearer &lt;ключ&gt;</code>.</p>
+                            <p>Чтобы повторная доставка вернула тот же запуск, передайте идентификатор события в <code>Idempotency-Key</code> и сохраните тело запроса без изменений. Ответ 202 означает, что запуск ещё выполняется.</p>
+                            <template x-if="webhookToken"><label class="block">Ключ показывается один раз<input readonly class="wf-input font-mono" :value="webhookToken" @focus="$event.target.select()"></label></template>
+                            <button type="button" class="wf-secondary" :disabled="tokenBusy" @click="changeToken(false)" x-text="hasToken ? 'Заменить ключ' : 'Создать ключ'"></button>
+                            <button type="button" x-show="hasToken" class="text-rose-700" :disabled="tokenBusy" @click="changeToken(true)">Отозвать</button>
+                            <p role="status" x-text="tokenMessage"></p>
+                        </div>
+                    </details>
+                @endisset
+                @include('flows._properties')
+            </aside>
+        </div>
+        <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-xs text-slate-600">
+            <span role="status" id="editor-status">Выберите блок для настройки или нажмите на переход.</span>
+            <span role="status" id="node-statistics-error" hidden>Статистика узлов временно недоступна.</span>
+            <button type="button" class="shrink-0 cursor-pointer font-medium text-indigo-700" @click="window.flowEditor?.arrange()">Упорядочить блоки</button>
+        </div>
+    </form>
+    @include('flows._connection_modal')
+    @include('flows._field_dialogs')
+    @include('flows._run')
+    @isset($flow)
+        <dialog x-ref="historyDialog" data-history="{{ route('flows.runs', $flow->id) }}" class="wf-dialog">
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+                <h2 class="font-semibold">Последние запуски</h2>
+                <button type="button" class="wf-secondary" @click="$refs.historyDialog.close()" aria-label="Закрыть">✕</button>
+            </div>
+            <div class="space-y-2 p-5 text-sm">
+                <p x-show="historyMessage" x-text="historyMessage"></p>
+                <template x-for="run in history" :key="run.id">
+                    <details class="rounded border border-slate-200 p-2">
+                        <summary class="cursor-pointer"><span x-text="new Date(run.created_at).toLocaleString('ru')"></span>
+                            · <span x-text="({manual:'Вручную', webhook:'Webhook', workflow:'Из другого процесса'})[run.source]"></span>
+                            · <span x-text="({running:'Выполняется', success:'Завершён', failed:'Ошибка'})[run.status]"></span>
+                            · <span x-text="run.flow_version ? 'Версия ' + run.flow_version : 'Версия не записана'"></span>
+                        </summary>
+                        <p class="mt-2 break-words font-mono text-xs" x-text="run.steps.map(s => s.id).join(' → ')"></p>
+                        <p class="mt-1 text-rose-700" x-text="run.steps.find(s => s.error)?.error"></p>
+                    </details>
+                </template>
+            </div>
+        </dialog>
+    @endisset
+</div>
+@endsection
+
+@push('scripts')
+@vite('resources/js/flow-editor.js')
+@endpush
+

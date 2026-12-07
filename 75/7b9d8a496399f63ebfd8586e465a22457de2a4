@@ -1,0 +1,105 @@
+resources/views/layouts/app.blade.php
+  s_dd8183ed2025b7::t_d10f24cd483658 14,85-93
+database/factories/WorkflowTemplateFactory.php
+  s_bf81acf0c9e662::t_22555ee84ed2a5 1-7,9-13,18-20
+  s_dd8183ed2025b7::t_c683ac0b6f9618 8,14-17
+.env.example
+  s_dd8183ed2025b7::t_914c0e55313dbf 73-74
+database/migrations/2026_12_07_174838_create_workflow_templates_table.php
+  s_dd8183ed2025b7::t_6c4c6ba25ade52 1-11,19-27
+  s_dd8183ed2025b7::t_c683ac0b6f9618 12-18
+resources/views/flows/_properties.blade.php
+  s_dd8183ed2025b7::t_d10f24cd483658 16
+database/seeders/WorkflowTemplateSeeder.php
+  s_dd8183ed2025b7::t_e539706883a39b 6,12-102
+  s_bf81acf0c9e662::t_22555ee84ed2a5 1-5,7-11,103-104
+resources/views/flows/_template_picker.blade.php
+  s_dd8183ed2025b7::t_f4757f134efc27 1-20
+resources/js/flow-editor/index.js
+  s_dd8183ed2025b7::t_fff1838d712752 25-38,41-42
+app/Providers/AppServiceProvider.php
+  s_dd8183ed2025b7::t_914c0e55313dbf 58
+app/Http/Controllers/WorkflowTemplateController.php
+  s_dd8183ed2025b7::t_be2c5860251506 1-65
+resources/views/flows/editor.blade.php
+  s_dd8183ed2025b7::t_d10f24cd483658 5-6,12-17,22-26,28-29,32-34,40-45,77,79-87,121
+resources/views/flows/templates.blade.php
+  s_dd8183ed2025b7::t_c205e5f55d86ed 18
+  s_dd8183ed2025b7::t_be2c5860251506 1-17,19
+database/migrations/2026_12_07_174845_install_starter_workflow_templates.php
+  s_dd8183ed2025b7::t_fcce69141d5962 1-2,4,6-10,12-15,18-19
+  s_dd8183ed2025b7::t_c683ac0b6f9618 3,5,11,16-17
+app/Http/Controllers/FlowController.php
+  s_dd8183ed2025b7::t_914c0e55313dbf 5,28-39
+app/Models/WorkflowTemplate.php
+  s_dd8183ed2025b7::t_dc6de92341270d 5,11
+  s_bf81acf0c9e662::t_22555ee84ed2a5 1-4,6-10,12,24
+  s_dd8183ed2025b7::t_c683ac0b6f9618 13-23
+routes/panel.php
+  s_dd8183ed2025b7::t_914c0e55313dbf 16,37-40
+config/workflows.php
+  s_dd8183ed2025b7::t_914c0e55313dbf 7
+tests/Feature/WorkflowTemplateTest.php
+  s_dd8183ed2025b7::t_50f10c8536dad3 3-96
+app/Workflows/WorkflowDefinitions.php
+  s_dd8183ed2025b7::t_914c0e55313dbf 19-20,86-91,95-99,116-119,132
+  s_dd8183ed2025b7::t_fff1838d712752 92-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "757b9d8a496399f63ebfd8586e465a22457de2a4",
+  "prompts": {},
+  "sessions": {
+    "s_bf81acf0c9e662": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a2519a-608a-70c3-93d1-c4920b30da9c",
+        "model": "unknown"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "accepted_lines": 38,
+      "overridden_lines": 0
+    },
+    "s_dd8183ed2025b7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2519a-608a-70c3-93d1-c4920b30da9c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 5634,
+          "output_tokens": 10379,
+          "cache_read_tokens": 1405952,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 12,
+          "turns": 0,
+          "ai_wall_ms": 235017,
+          "first_ts": "2026-12-07T17:48:44.941Z",
+          "last_ts": "2026-12-07T17:52:43.999Z",
+          "session_total_output_tokens": 10379
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 12,
+          "result_chars": 17208,
+          "result_input_tokens": 5315,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 10379
+        }
+      ],
+      "context_at_start_tokens": 111039,
+      "accepted_lines": 459,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "84cb1916-2123-4a4a-bdae-204439676f0a"
+}

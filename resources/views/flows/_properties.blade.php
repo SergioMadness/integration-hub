@@ -13,7 +13,7 @@
             </template>
             <template x-for="[key, opt] in Object.entries(subsystem(selectedNode.subsystem)?.options ?? {})" :key="selectedNode.id + ':' + key">
                 <div class="block text-xs font-medium"
-                     x-show="selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || !!selectedNode._process_options.connection_id)"
+                     x-show="selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || @js(isset($managedTemplate)) || !!selectedNode._process_options.connection_id)"
                      x-data="{
                     get title() { return key === 'map' ? (selectedNode.subsystem === 'mapper' ? 'Замена значений' : 'Значения по умолчанию') : opt.name ?? key },
                     get inputType() { return opt.type === 'integer' ? 'number' : /token|hook|password/i.test(key) ? 'password' : 'text' }

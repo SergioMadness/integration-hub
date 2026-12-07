@@ -2,32 +2,47 @@
 
 @section('content')
 <div x-data="propertiesPanel" class="workflow-editor flex h-dvh flex-col bg-white text-slate-800">
-    <form id="workflow-form" method="POST" autocomplete="off" action="{{ isset($flow) ? route('flows.update', $flow->id) : route('flows.store') }}"
-          data-catalog="{{ route('api.subsystems.index', ['current_flow' => $flow->id ?? null]) }}" data-preview="{{ route('flows.preview') }}"
+    <form id="workflow-form" method="POST" autocomplete="off" action="{{ isset($managedTemplate) ? route('templates.update', $managedTemplate) : (isset($flow) ? route('flows.update', $flow->id) : route('flows.store')) }}"
+          data-catalog="{{ isset($managedTemplate) ? route('templates.catalog') : route('api.subsystems.index', ['current_flow' => $flow->id ?? null]) }}" data-preview="{{ route('flows.preview') }}"
           data-tools="{{ route('api.connections.tools', ['connection' => 'CONNECTION_ID']) }}"
           @isset($flow) data-node-statistics="{{ route('flows.node-statistics', $flow->id) }}" @endisset
           data-has-token="{{ isset($flow) && $flow->webhook_token_hash ? 1 : 0 }}"
           data-run="{{ isset($flow) && $flow->is_active ? route('flows.run', $flow->id) : '' }}" class="flex min-h-0 flex-1 flex-col">
         @csrf
-        @isset($flow) @method('PUT') @endisset
-        <input type="hidden" name="publication_action" value="draft">
+        @if(isset($flow) || isset($managedTemplate)) @method('PUT') @endif
+        @isset($managedTemplate)
+            <input type="hidden" name="revision" value="{{ old('revision', $managedTemplate->revision) }}">
+        @else
+            <input type="hidden" name="publication_action" value="draft">
+        @endisset
         @isset($flow)<input type="hidden" name="editor_revision" value="{{ old('editor_revision', $flow->editor_revision) }}">@endisset
         <input type="hidden" id="flow-data" name="flow_data" value="{{ old('flow_data', json_encode($initial)) }}">
         <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
             <div class="flex min-w-0 items-center gap-3">
-                <a href="{{ route('flows.index') }}" class="text-sm text-slate-500 hover:text-indigo-700">← Процессы</a>
+                @isset($managedTemplate)
+                    <a href="{{ route('templates.index') }}" class="text-sm text-slate-500 hover:text-indigo-700">← Шаблоны</a>
+                @else
+                    <a href="{{ route('flows.index') }}" class="text-sm text-slate-500 hover:text-indigo-700">← Процессы</a>
+                @endisset
                 <span aria-hidden="true" class="text-slate-300">/</span>
-                <input name="name" aria-label="Название процесса" placeholder="Название процесса" required maxlength="255"
-                       value="{{ old('name', $editing['name'] ?? (request('template') === 'orders' ? 'Маршрут заказа' : '')) }}" class="w-44 rounded px-2 py-1 font-semibold hover:bg-slate-50 focus:bg-white sm:w-64">
+                <input name="name" aria-label="{{ isset($managedTemplate) ? 'Название шаблона' : 'Название процесса' }}" placeholder="Название" required maxlength="255"
+                       value="{{ old('name', $editing['name'] ?? '') }}" class="w-44 rounded px-2 py-1 font-semibold hover:bg-slate-50 focus:bg-white sm:w-64">
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                @isset($templates)
+                    <button type="button" class="wf-secondary" @click="$refs.templatePicker.showModal()">Выбрать шаблон</button>
+                @endisset
                 @isset($flow)<button type="button" class="wf-secondary" @click="showHistory()">Журнал</button>@endisset
                 <button type="button" class="wf-secondary" @click="openRun('preview')">Проверить схему</button>
                 @if(isset($flow) && $flow->is_active)
                     <button type="button" class="wf-secondary" @click="openRun('live')">Запустить</button>
                 @endif
-                <button type="submit" disabled id="workflow-save" class="wf-secondary">Сохранить черновик</button>
-                <button type="submit" disabled id="workflow-publish" name="publication_action" value="publish" class="wf-primary">Опубликовать</button>
+                @isset($managedTemplate)
+                    <button type="submit" disabled id="workflow-save" class="wf-primary">Сохранить шаблон</button>
+                @else
+                    <button type="submit" disabled id="workflow-save" class="wf-secondary">Сохранить черновик</button>
+                    <button type="submit" disabled id="workflow-publish" name="publication_action" value="publish" class="wf-primary">Опубликовать</button>
+                @endisset
             </div>
         </header>
         @if($errors->any())
@@ -59,8 +74,17 @@
             </div>
             <aside class="workflow-panel right-0 w-64 border-l border-slate-200" :class="mobilePanel === 'properties' ? 'flex' : 'hidden md:flex'">
                 <div class="border-b border-slate-200 p-4">
-                    <h2 class="mb-3 font-semibold">Процесс</h2>
+                    <h2 class="mb-3 font-semibold">{{ isset($managedTemplate) ? 'Шаблон процесса' : 'Процесс' }}</h2>
                     <div class="space-y-2 text-sm">
+                        @isset($managedTemplate)
+                            <label class="block">Описание шаблона
+                                <textarea name="description" class="wf-input mt-1" required maxlength="1000" rows="4">{{ old('description', $managedTemplate->description) }}</textarea>
+                            </label>
+                            <p class="text-xs text-slate-600">Схема и примеры данных видны всем пользователям. Реквизиты интеграций указываются в созданном процессе.</p>
+                        @endisset
+                        @isset($selectedTemplate)
+                            <p class="text-xs text-slate-600">{{ $selectedTemplate->description }}</p>
+                        @endisset
                         @isset($flow)
                             <a href="{{ route('flows.versions', $flow->id) }}" class="text-indigo-700 hover:underline">{{ $flow->published_version ? "Опубликована версия {$flow->published_version}" : 'Публикаций пока нет' }} · Версии</a>
                             @if($flow->draft_definition !== null)<p>Открыт сохранённый черновик.</p>@endif
@@ -94,6 +118,7 @@
             <button type="button" class="shrink-0 cursor-pointer font-medium text-indigo-700" @click="window.flowEditor?.arrange()">Упорядочить блоки</button>
         </div>
     </form>
+    @isset($templates) @include('flows._template_picker') @endisset
     @include('flows._connection_modal')
     @include('flows._field_dialogs')
     @include('flows._run')

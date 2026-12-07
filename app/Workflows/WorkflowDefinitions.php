@@ -16,6 +16,8 @@ use professionalweb\IntegrationHub\SendData\Services\ConnectedRequest;
 
 class WorkflowDefinitions
 {
+    private const PERSONAL_OPTIONS = ['connection_id', 'flow_id', 'bot-token', 'hook'];
+
     public function __construct(private readonly SubsystemPool $pool) {}
 
     public function catalog(): array
@@ -81,7 +83,20 @@ class WorkflowDefinitions
         ];
     }
 
-    public function graph(array $definition, ?string $owner = null): WorkflowGraph
+    public function templateCatalog(): array
+    {
+        $catalog = $this->catalog();
+        foreach ($catalog as &$block) {
+            $block['options'] = array_diff_key($block['options'], array_flip(self::PERSONAL_OPTIONS));
+        }
+        if (isset($catalog[McpOptions::ID])) {
+            $catalog[McpOptions::ID]['options']['tool']['type'] = 'string';
+        }
+
+        return $catalog;
+    }
+
+    public function graph(array $definition, ?string $owner = null, bool $forTemplate = false): WorkflowGraph
     {
         $catalog = $this->catalog();
         $graph = new WorkflowGraph($definition);
@@ -98,7 +113,10 @@ class WorkflowDefinitions
             if (! is_array($options) || ! is_array($mapping)) {
                 WorkflowGraph::invalid("Проверьте настройки блока «{$id}».");
             }
-            if ($type === 'run-workflow' && ! Str::isUuid($options['flow_id'] ?? null)) {
+            if ($forTemplate && array_any(self::PERSONAL_OPTIONS, fn (string $key): bool => filled($options[$key] ?? null))) {
+                WorkflowGraph::invalid("В блоке «{$id}» реквизиты, подключения и дочерние процессы выбираются в личной копии.");
+            }
+            if (! $forTemplate && $type === 'run-workflow' && ! Str::isUuid($options['flow_id'] ?? null)) {
                 WorkflowGraph::invalid("Выберите дочерний процесс для блока «{$id}».");
             }
             if ($type === 'telegram-send' && isset($options['message_template']) && ! is_string($options['message_template'])) {
@@ -111,7 +129,7 @@ class WorkflowDefinitions
                     WorkflowGraph::invalid("Блок «{$id}». ".$exception->getMessage());
                 }
             }
-            if ($type === McpOptions::ID || ($type === 'send-data' && filled($options['connection_id'] ?? null))) {
+            if (! $forTemplate && ($type === McpOptions::ID || ($type === 'send-data' && filled($options['connection_id'] ?? null)))) {
                 try {
                     $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $type === McpOptions::ID ? 'mcp' : 'http');
                     if ($type === 'send-data') {

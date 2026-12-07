@@ -13,6 +13,7 @@ use App\Http\Controllers\FlowController;
 use App\Http\Controllers\IntegrationAccessController;
 use App\Http\Controllers\TariffController;
 use App\Http\Controllers\WorkflowRunController;
+use App\Http\Controllers\WorkflowTemplateController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
     Route::resource('flows', FlowController::class)->except('show')->whereUuid('flow');
+    Route::prefix('admin')->middleware('can:manage-workflow-templates')->group(function () {
+        Route::get('templates/catalog', [WorkflowTemplateController::class, 'catalog'])->name('templates.catalog');
+        Route::resource('templates', WorkflowTemplateController::class)->only(['index', 'edit', 'update']);
+    });
     Route::get('flows/{id}/versions', [FlowController::class, 'versions'])->whereUuid('id')->name('flows.versions');
     Route::post('flows/{id}/versions/{version}/restore', [FlowController::class, 'restore'])
         ->whereUuid('id')->whereNumber('version')->name('flows.versions.restore');

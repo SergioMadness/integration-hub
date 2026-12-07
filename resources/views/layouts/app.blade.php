@@ -11,7 +11,7 @@
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-900 antialiased">
 
-@if(request()->routeIs('flows.create', 'flows.edit'))
+@if(request()->routeIs('flows.create', 'flows.edit', 'templates.edit'))
     @yield('content')
 @elseif(auth()->check())
 <div class="flex min-h-screen">
@@ -81,6 +81,16 @@
                         <span x-show="!collapsed" x-cloak>Управление тарифами</span>
                     </a>
                 </div>
+            @endcan
+            @can('manage-workflow-templates')
+                <a href="{{ route('templates.index') }}" aria-label="Шаблоны процессов"
+                   :title="collapsed ? 'Шаблоны процессов' : null" :class="collapsed ? 'justify-center' : 'px-3'"
+                   class="flex items-center gap-2 rounded-lg py-2 text-sm font-medium {{ request()->routeIs('templates.*') ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100' }}">
+                    <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                        <rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 18v1a2 2 0 002 2h8a2 2 0 002-2v-8a2 2 0 00-2-2h-1"/>
+                    </svg>
+                    <span x-show="!collapsed" x-cloak>Шаблоны процессов</span>
+                </a>
             @endcan
         </nav>
 

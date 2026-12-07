@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\WorkflowTemplate;
 use App\Workflows\WorkflowGraph;
 use App\Workflows\WorkflowPublications;
 use Illuminate\Http\RedirectResponse;
@@ -24,26 +25,18 @@ class FlowController extends Controller
 
     public function create(Request $request): View
     {
-        $initial = ['start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => ['x' => 48, 'y' => 84]]];
+        $id = $request->query('template');
+        abort_if($id !== null && ! is_string($id), 404);
+        $selectedTemplate = filled($id) ? WorkflowTemplate::findOrFail($id) : null;
 
-        if ($request->query('template') === 'orders') {
-            $initial['start']['_ui']['inputTemplate'] = json_encode(['order' => ['total' => 150]], JSON_THROW_ON_ERROR);
-            $initial['start']['next'] = ['check-total'];
-            $initial['check-total'] = [
-                'id' => 'check-total', 'subsystem' => 'condition', 'next' => ['priority', 'normal'],
-                'condition' => [['field' => 'original.order.total', 'operation' => '>=', 'value1' => 100, 'result' => ['priority']]],
-                '_ui' => ['x' => 335, 'y' => 84, 'label' => 'Проверить сумму'],
-            ];
-            foreach (['priority' => 'Приоритетный заказ', 'normal' => 'Обычный заказ'] as $id => $label) {
-                $initial[$id] = [
-                    'id' => $id, 'subsystem' => 'default-values', 'next' => [],
-                    '_process_options' => ['map' => ['queue' => $id]],
-                    '_ui' => ['x' => 660, 'y' => $id === 'priority' ? 40 : 210, 'label' => $label],
-                ];
-            }
-        }
-
-        return view('flows.create', compact('initial'));
+        return view('flows.create', [
+            'templates' => WorkflowTemplate::orderBy('name')->get(['id', 'name', 'description']),
+            'selectedTemplate' => $selectedTemplate,
+            'editing' => $selectedTemplate?->only('name', 'is_active', 'is_default'),
+            'initial' => $selectedTemplate?->nodes ?? [
+                'start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => ['x' => 48, 'y' => 84]],
+            ],
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

@@ -55,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Gate::define('manage-tariffs', fn (User $user): bool => in_array($user->uuid, config('billing.admins'), true));
+        Gate::define('manage-workflow-templates', fn (User $user): bool => in_array($user->uuid, config('workflows.template_admins'), true));
         Gate::define('manage-integration-access', fn (User $user): bool => in_array($user->uuid, config('workflows.access_admins'), true));
         Gate::define('use-private-connection-endpoints', fn (User $user): bool => $user->can_use_own_connections
             || in_array($user->uuid, config('workflows.integration_operators'), true));

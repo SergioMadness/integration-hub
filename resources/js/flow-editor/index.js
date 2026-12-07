@@ -22,9 +22,24 @@ export async function initFlowEditor() {
         const operations = await response.json();
         editor.setSubsystems(operations);
         editor.importData(JSON.parse(dataInput.value));
+        const picker = document.getElementById('workflow-template-picker');
+        if (picker) {
+            const initialGraph = JSON.stringify(editor.exportData());
+            picker.addEventListener('click', event => {
+                if (!event.target.closest('a') || event.ctrlKey || event.metaKey || event.shiftKey) { return; }
+                const fields = form.querySelectorAll('input[name=name], input[type=checkbox]');
+                const edited = [...fields].some(field => field.type === 'checkbox'
+                    ? field.checked !== field.defaultChecked : field.value !== field.defaultValue);
+                if ((edited || picker.dataset.restored === '1' || JSON.stringify(editor.exportData()) !== initialGraph)
+                    && !window.confirm('Заменить текущую схему? Несохранённые изменения будут потеряны.')) {
+                    event.preventDefault();
+                }
+            });
+        }
         renderPalette(editor, palette, operations);
         save.disabled = false;
-        document.getElementById('workflow-publish').disabled = false;
+        const publish = document.getElementById('workflow-publish');
+        if (publish) { publish.disabled = false; }
         const requestedId = new URLSearchParams(window.location.search).get('node');
         if (requestedId) {
             if (editor.nodes.has(requestedId)) {

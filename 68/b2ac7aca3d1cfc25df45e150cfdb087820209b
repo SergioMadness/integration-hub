@@ -1,0 +1,372 @@
+tests/Feature/DeploymentCatalogTest.php
+  s_13528991700ed1::t_2707bdec508367 3-7,9-32
+  s_13528991700ed1::t_359c5a38f3681d 1-2,8,33
+config/integration-hub.php
+  s_13528991700ed1::t_08c76110bd1bcf 6-10
+scripts/deployment_catalog.json
+  s_13528991700ed1::t_a09ee5d98c7677 1-193
+resources/views/flows/_properties.blade.php
+  s_6ec5ee173c3f72::t_90a36c5752ee37 14-20
+README.md
+  s_13528991700ed1::t_07ff7471edd48c 3-4,6-16,21-39,42-48
+  s_13528991700ed1::t_5ef8ac9a4765af 5,40-41
+  s_13528991700ed1::t_53df732d01f80a 17-20
+scripts/deployment_packages.py
+  s_13528991700ed1::t_a7a1573d7d581c 1-10,12,15-36,39,41-59,62-86,88-91,95-129,182-205,209-222
+  s_13528991700ed1::t_9e8580cf008061 40
+  s_13528991700ed1::t_2309edae849905 87
+  s_13528991700ed1::t_2132500439e643 37-38
+  s_13528991700ed1::t_2188a1c01db2b7 11,13-14,130-147,154-181,206-208
+  s_13528991700ed1::t_e8c68a34148c11 60-61,92-94
+  s_13528991700ed1::t_0f846b73c04472 148-153
+tests/Integration/deployment-smoke.php
+  s_13528991700ed1::t_2f802393930505 44,110-122
+  s_13528991700ed1::t_d50837bae3c9e7 155
+  s_13528991700ed1::t_792a6291e62e28 20-22,24-31,36-37
+  s_13528991700ed1::t_854ad0872fca07 15,96-102
+  s_13528991700ed1::t_071e79a391fa10 23
+  s_13528991700ed1::t_3960dc361a37e4 9,14,91,137-154,156-157
+  s_13528991700ed1::t_00f2407a5bf5ab 7,12,45-49
+  s_13528991700ed1::t_bf8f4b0e9eee44 1-6,8,10,13,17-19,32-35,38-43,50,54-90,92-95,103-109,123-130,134-136,158-159
+  s_da6cedc9261037::t_e48a98c03d79e2 11,16,52,132
+deployment.yaml
+  s_13528991700ed1::t_8002142c907701 1-2
+  s_13528991700ed1::t_9c135c12095928 3-4
+tests/Feature/DeploymentRoutingTest.php
+  s_13528991700ed1::t_60397083f3fd09 3-4,7-19,22-24,27-28,38-39,41-45,47-53,57-61,63-108,110
+  s_13528991700ed1::t_2448df418b78b0 1-2,26,159
+  s_13528991700ed1::t_82d42cb8a12365 5-6,20-21,25,112-114,116-120,122-145,147-158
+  s_13528991700ed1::t_1436fecd146596 29-37,111,121,146
+  s_13528991700ed1::t_ca7f5385653903 40,46,109,115
+  s_13528991700ed1::t_baf414c3109f5b 54-56,62
+.github/workflows/release-check.yml
+  s_13528991700ed1::t_14500ece5e59e0 149-160
+  s_13528991700ed1::t_2f802393930505 120,122,140-144
+  s_13528991700ed1::t_892965763478da 80-119,121,123-127,129-139,145-148
+  s_13528991700ed1::t_483ca7de23086a 49-55
+  s_13528991700ed1::t_3960dc361a37e4 128
+tests/Deployment/test_topology.py
+  s_13528991700ed1::t_4bc60b03b02f97 1-60
+app/Providers/AppServiceProvider.php
+  s_13528991700ed1::t_f167784441dd15 84-86
+  s_13528991700ed1::t_23eaeab1cb7682 6-7,22,36
+  s_13528991700ed1::t_04bab7f06b780f 8,21,34-35,37
+scripts/deployment_dependencies.json
+  s_13528991700ed1::t_7cea774385057d 5,77,136
+  s_13528991700ed1::t_b7952af69c4ba9 1-3,135,137-186
+  s_da6cedc9261037::t_916b4bfa374b0b 4,6-76,78-134
+deployment.split.yaml
+  s_13528991700ed1::t_8002142c907701 1-2
+  s_13528991700ed1::t_9c135c12095928 3-6
+ihub
+  s_13528991700ed1::t_9c135c12095928 1-8
+app/Workflows/WorkflowRunner.php
+  s_da6cedc9261037::t_4a1595a29b8d5d 21-24,31,43,51,56-76,78-79,81-84,95,118-122,141,177-179
+resources/js/flow-editor/panel.js
+  s_6ec5ee173c3f72::t_90a36c5752ee37 250
+config/deployment.php
+  s_13528991700ed1::t_08c76110bd1bcf 1-10
+scripts/deployment.py
+  s_13528991700ed1::t_43a158981437ae 7,22-23,401-431,434-436,439-440,442-443,466,471,540-547,572-576,585-600,616-617,625-628
+  s_13528991700ed1::t_9beb2ae0c74781 15,618-624
+  s_13528991700ed1::t_4bc60b03b02f97 143,148
+  s_13528991700ed1::t_0742288d90dab8 39,209-210,213-214,216,225,233-234,249,255-256,272,279-280,354
+  s_13528991700ed1::t_876d18e48aa030 74-81,96,106-108,130-131,188,218-223,228,230,243-245,273,275,322-334,518-521,552-571,578,584,608-615
+  s_13528991700ed1::t_06cc19db4306fb 437-438,447-460
+  s_13528991700ed1::t_c91b05b731ce7f 579-581
+  s_13528991700ed1::t_47789e11166447 432-433,441,444-446,461-465,467-470,472
+  s_13528991700ed1::t_eb4ff16d6a124d 104-105
+  s_13528991700ed1::t_a8ce151b6db110 1-6,8-14,16-21,24-38,40-73,82-95,97-103,109-129,132-142,144-147,149-187,189-208,211-212,215,217,224,226-227,229,231-232,235-242,246-248,250-254,257-271,274,276-278,281-283
+.env.example
+  s_13528991700ed1::t_ce560443324164 97-104
+database/migrations/2026_12_08_121449_create_deployment_conveyor_steps_table.php
+  s_13528991700ed1::t_8bdb6e8f373f21 1-30
+app/Workflows/ConversationContext.php
+  s_6ec5ee173c3f72::t_a072d94f229e51 56,122-123
+  s_6ec5ee173c3f72::t_32fe00afa792f7 5-14,17-34,37-38,48-55,57-71,74-100,104-110,112-121,124-126
+  s_6ec5ee173c3f72::t_90a36c5752ee37 101-103,111
+  s_6ec5ee173c3f72::t_9be35ea582f7dc 1-4,15-16,127-128
+  s_6ec5ee173c3f72::t_06066b1032d083 35-36,39-47,72-73
+ihub.cmd
+  s_13528991700ed1::t_9c135c12095928 1-3
+config/queue.php
+  s_13528991700ed1::t_08c76110bd1bcf 38-49
+config/buffer.php
+  s_13528991700ed1::t_483ca7de23086a 5-21
+.gitignore
+  s_13528991700ed1::t_9c135c12095928 11-12
+database/migrations/2026_12_08_095006_create_workflow_conversations_table.php
+  s_6ec5ee173c3f72::t_9be35ea582f7dc 1-10,15-23
+  s_6ec5ee173c3f72::t_32fe00afa792f7 11-14
+tests/Feature/DeploymentClientsTest.php
+  s_13528991700ed1::t_eb2130a577ca8a 37-39,44-45,62,68-70,72-74,88-91,95,125-126
+  s_13528991700ed1::t_1cdffa01a87a88 3-12,14-36,40-43,46-61,63-67,71,75-80,82-87,92-94,96-124,127-129
+  s_da6cedc9261037::t_40b6b86be71d7b 81
+  s_13528991700ed1::t_871b388864b734 1-2,13,130
+tests/Feature/DeploymentBufferTest.php
+  s_13528991700ed1::t_ce560443324164 3,5-32
+  s_da6cedc9261037::t_d08592598f4c52 1-2,4,33
+scripts/docker/Dockerfile
+  s_13528991700ed1::t_9c135c12095928 1-27,35-37,39-51
+  s_13528991700ed1::t_0742288d90dab8 28-34,38
+app/Workflows/WorkflowGraph.php
+  s_6ec5ee173c3f72::t_90a36c5752ee37 115
+scripts/requirements-deployment.txt
+  s_13528991700ed1::t_9c135c12095928 1
+scripts/windows_proxy.py
+  s_13528991700ed1::t_8632721125d96a 16-17
+  s_13528991700ed1::t_3117e978e4ac40 1-3,5-15,18-78,88-107,120-123,134-160
+  s_13528991700ed1::t_52bef9ff58b5e5 4,113-117,124-133
+  s_13528991700ed1::t_7aa0ccbe2ae83e 79-87,108-112,118-119
+app/Workflows/WorkflowModule.php
+  s_13528991700ed1::t_08c76110bd1bcf 32
+  s_da6cedc9261037::t_4a1595a29b8d5d 1-31,33-121
+app/Workflows/SupervisorModuleDispatcher.php
+  s_13528991700ed1::t_23eaeab1cb7682 5,17,30,36,38
+  s_13528991700ed1::t_84dae6b3858f9e 31-35
+  s_13528991700ed1::t_04bab7f06b780f 1-4,7-16,18-22,24-29,37,39-43
+  s_13528991700ed1::t_5e8596ff35a1fb 6,23
+app/Jobs/RunConveyorStep.php
+  s_13528991700ed1::t_23eaeab1cb7682 1-50
+app/Jobs/RunModuleStep.php
+  s_13528991700ed1::t_8bdb6e8f373f21 51
+  s_13528991700ed1::t_04bab7f06b780f 1-50,52-75
+tests/Fixtures/paycloud-echo.php
+  s_13528991700ed1::t_cce3e8c4ded93d 7
+  s_13528991700ed1::t_1cdffa01a87a88 1-3,10
+  s_13528991700ed1::t_eb2130a577ca8a 4-6,8-9
+tests/Feature/ConversationContextTest.php
+  s_6ec5ee173c3f72::t_9be35ea582f7dc 1-2,8,97
+  s_6ec5ee173c3f72::t_9bb0fd5cff5271 3-7,9-96
+  s_6ec5ee173c3f72::t_a072d94f229e51 98-110
+routes/console.php
+  s_13528991700ed1::t_23eaeab1cb7682 5,43-46
+  s_13528991700ed1::t_f167784441dd15 6,9,16-21
+app/Workflows/WorkflowDefinitions.php
+  s_13528991700ed1::t_f167784441dd15 6,16,41-50,78-91,124-125,157,164,166
+  s_6ec5ee173c3f72::t_90a36c5752ee37 34-40
+tests/Integration/ConcurrentWebhookTest.php
+  s_6ec5ee173c3f72::t_b07a9fae729158 67
+  s_6ec5ee173c3f72::t_06066b1032d083 4,10
+  s_6ec5ee173c3f72::t_5640836e67ad29 12-13,15-16,18,21-22,26-28,35,39,50-51,56-59,61,65,68,74-107
+app/Workflows/ModuleRouting.php
+  s_13528991700ed1::t_8bdb6e8f373f21 27
+  s_13528991700ed1::t_08c76110bd1bcf 1-26,28-68
+app/Workflows/WorkflowIntegrationAccess.php
+  s_13528991700ed1::t_f167784441dd15 12,32,66
+tests/Fixtures/webhook-worker.php
+  s_6ec5ee173c3f72::t_5640836e67ad29 12-13
+app/Http/Controllers/ConnectionController.php
+  s_13528991700ed1::t_f167784441dd15 56,58,63
+app/Workflows/ConveyorDeliveries.php
+  s_13528991700ed1::t_8bdb6e8f373f21 1-69
+app/Workflows/DeploymentSupervisor.php
+  s_13528991700ed1::t_8bdb6e8f373f21 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "68b2ac7aca3d1cfc25df45e150cfdb087820209b",
+  "prompts": {},
+  "sessions": {
+    "s_13528991700ed1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25530-447c-7883-a063-f811bc2adc11",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 624030,
+          "output_tokens": 192012,
+          "cache_read_tokens": 72772480,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 485,
+          "turns": 30,
+          "ai_wall_ms": 7567976,
+          "first_ts": "2026-12-08T11:01:43.676Z",
+          "last_ts": "2026-12-08T12:57:45.120Z",
+          "session_total_output_tokens": 192012
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 392,
+          "result_chars": 2258828,
+          "result_input_tokens": 548119,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 160977
+        },
+        {
+          "tool": "followup_task",
+          "model": "gpt-6.2-astra",
+          "calls": 3,
+          "result_chars": 0,
+          "result_input_tokens": 220,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 655
+        },
+        {
+          "tool": "list_agents",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 828,
+          "result_input_tokens": 231,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 25
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.2-astra",
+          "calls": 2,
+          "result_chars": 34,
+          "result_input_tokens": 796,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 417
+        },
+        {
+          "tool": "send_message",
+          "model": "gpt-6.2-astra",
+          "calls": 69,
+          "result_chars": 0,
+          "result_input_tokens": 14277,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 14579
+        },
+        {
+          "tool": "send_message_to_user_async",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 124,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 141
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.2-astra",
+          "calls": 9,
+          "result_chars": 176,
+          "result_input_tokens": 726,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 1177
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.2-astra",
+          "calls": 12,
+          "result_chars": 15565,
+          "result_input_tokens": 7102,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 497
+        },
+        {
+          "tool": "wait_agent",
+          "model": "gpt-6.2-astra",
+          "calls": 7,
+          "result_chars": 322,
+          "result_input_tokens": 736,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 976
+        }
+      ],
+      "context_at_start_tokens": 96089,
+      "accepted_lines": 2358,
+      "overridden_lines": 1
+    },
+    "s_6ec5ee173c3f72": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a254f8-e034-7562-abe9-d56616a15a2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.2-astra",
+          "input_tokens": 105440,
+          "output_tokens": 27426,
+          "cache_read_tokens": 3816576,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 43,
+          "turns": 3,
+          "ai_wall_ms": 751564,
+          "first_ts": "2026-12-08T09:26:50.584Z",
+          "last_ts": "2026-12-08T09:56:29.094Z",
+          "session_total_output_tokens": 27426
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.2-astra",
+          "calls": 32,
+          "result_chars": 360775,
+          "result_input_tokens": 91202,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 23227
+        },
+        {
+          "tool": "followup_task",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 0,
+          "result_input_tokens": 86,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 521
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.2-astra",
+          "calls": 1,
+          "result_chars": 38,
+          "result_input_tokens": 53,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 76
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.2-astra",
+          "calls": 6,
+          "result_chars": 490,
+          "result_input_tokens": 1086,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 940
+        }
+      ],
+      "context_at_start_tokens": 25566,
+      "accepted_lines": 337,
+      "overridden_lines": 0
+    },
+    "s_da6cedc9261037": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a25530-447c-7883-a063-f811bc2adc11",
+        "model": "unknown"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "accepted_lines": 302,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "84cb1916-2123-4a4a-bdae-204439676f0a"
+}

@@ -8,6 +8,8 @@
 /.codex
 /.cursor/
 /.idea
+/.ihub/
+__pycache__/
 /.nova
 /.phpunit.cache
 /.vscode

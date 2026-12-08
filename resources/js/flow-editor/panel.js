@@ -247,7 +247,7 @@ export function propertiesPanel() {
                 this.runInputTemplate = signature;
             }
             this.sampleNodes = [...window.flowEditor.nodes.values()]
-                .filter(node => !['start','condition','default-values','mapper','execute-code'].includes(node.subsystem))
+                .filter(node => !['start','condition','default-values','mapper','execute-code','read-context','save-context'].includes(node.subsystem))
                 .map(node => ({id:node.id, name:node._ui.label || this.subsystem(node.subsystem)?.name || node.id}));
             this.runMode = mode;
             this.runError = '';

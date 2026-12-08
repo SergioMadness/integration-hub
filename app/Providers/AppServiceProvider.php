@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Workflows\ConveyorDeliveries;
+use App\Workflows\DeploymentSupervisor;
+use App\Workflows\SupervisorModuleDispatcher;
 use DomainException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +18,8 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use professionalweb\IntegrationHub\Connections\ConnectionNetwork;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
+use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Dispatcher;
+use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
 use professionalweb\IntegrationHub\ValueMapper\Models\ValueMap;
 use professionalweb\lms\Common\Abstractions\EntityRepository;
 use professionalweb\lms\Common\Interfaces\Models\Model;
@@ -26,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        if (config('deployment.enabled')) {
+            $this->app->extend(Dispatcher::class, fn () => $this->app->make(SupervisorModuleDispatcher::class));
+            $this->app->extend(Supervisor::class, fn (Supervisor $supervisor) => new DeploymentSupervisor($supervisor, $this->app->make(ConveyorDeliveries::class)));
+        }
         $this->app->singleton(ConnectionNetwork::class, fn () => new ConnectionNetwork(
             fn (string $owner): bool => in_array($owner, config('workflows.integration_operators'), true)
                 || User::where('uuid', $owner)->where('can_use_own_connections', true)->exists()
@@ -72,6 +81,9 @@ class AppServiceProvider extends ServiceProvider
             return Response::allow();
         });
         $this->app['events']->listen(SocialiteWasCalled::class, VKontakteExtendSocialite::class);
+        if (! class_exists(ValueMap::class)) {
+            return;
+        }
         ValueMap::addGlobalScope('workflowOwner', function (Builder $query): void {
             if ($owner = Context::getHidden('workflow_owner')) {
                 $query->where('owner_id', $owner);

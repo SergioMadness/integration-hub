@@ -1,0 +1,6 @@
+# Keep the same modules, routes and workflows, and move Telegram to its own service.
+modules: all
+default_application: hub
+services:
+  telegram:
+    modules: [telegram]

@@ -112,7 +112,7 @@ class WorkflowGraph
     private function matches(array $rule, mixed $actual): bool
     {
         $op = $rule['operation'];
-        $empty = in_array($actual, [null, '', []], true);
+        $empty = in_array($actual, [null, '', []], true) || ($actual instanceof \stdClass && (array) $actual === []);
         if ($op === 'empty' || $op === '!|empty') {
             return $op === 'empty' ? $empty : ! $empty;
         }

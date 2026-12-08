@@ -46,6 +46,13 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test deployment topology generation
+        run: |
+          python -m pip install -r scripts/requirements-deployment.txt
+          python -m unittest discover -s tests/Deployment
       - name: Install locked PHP dependencies
         env:
           GH_TOKEN: ${{ secrets.IHUB_PACKAGES_TOKEN }}
@@ -70,3 +77,84 @@ jobs:
           php artisan route:list --path=flows
           php artisan test --compact
           php artisan test --compact tests/Integration/ConcurrentWebhookTest.php
+
+  docker-deployment:
+    # The disposable runner has Docker, Python 3.11+ and a release checkout of the
+    # sibling Composer repositories. Their private origins stay on the runner.
+    if: github.event_name == 'workflow_dispatch' && vars.IHUB_DEPLOYMENT_WORKSPACE != ''
+    runs-on: [self-hosted, linux, ihub-deployment]
+    timeout-minutes: 60
+    env:
+      IHUB_DEPLOYMENT_WORKSPACE: ${{ vars.IHUB_DEPLOYMENT_WORKSPACE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble the workspace for this release
+        run: |
+          set -eu
+          root=$(mktemp -d "$RUNNER_TEMP/ihub-deployment.XXXXXXXX")
+          mkdir "$root/ihub.local"
+          git archive HEAD | tar -x -C "$root/ihub.local"
+          for source in "$IHUB_DEPLOYMENT_WORKSPACE"/integration-hub{,-*}; do
+            test -f "$source/composer.json"
+            ln -s "$(realpath "$source")" "$root/"
+            echo "$(basename "$source") $(git -C "$source" rev-parse HEAD)"
+          done
+          python3 -m venv "$root/venv"
+          "$root/venv/bin/python" -m pip install -r scripts/requirements-deployment.txt
+          echo "IHUB_CI_ROOT=$root" >> "$GITHUB_ENV"
+      - name: Exercise the same published workflow across three deployments
+        env:
+          COMPOSER_AUTH: ${{ secrets.IHUB_DEPLOYMENT_COMPOSER_AUTH }}
+        run: |
+          set -euo pipefail
+          cd "$IHUB_CI_ROOT/ihub.local"
+          project="ihub-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          fixture=$(cat /proc/sys/kernel/random/uuid)
+          # All published ports stay on the loopback interface of this disposable runner.
+          cat > "$IHUB_CI_ROOT/topology.yaml" <<'YAML'
+          modules: [api, default-values, telegram]
+          url: http://ihub.test
+          port: 18080
+          environment_file: smoke.env
+          YAML
+          echo IHUB_STEP_TIMEOUT=10 > "$IHUB_CI_ROOT/smoke.env"
+          ihub() {
+            "$IHUB_CI_ROOT/venv/bin/python" ihub "$@" --file "$IHUB_CI_ROOT/topology.yaml" --project "$project" --state-dir "$IHUB_CI_ROOT/state"
+          }
+          smoke() {
+            container=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=app-hub")
+            docker exec -i -e "IHUB_SMOKE_ID=$fixture" -e "IHUB_SMOKE_PHASE=$1" -e "IHUB_SMOKE_OWNER=$2" -e IHUB_SMOKE_INTAKE=1 "$container" php < tests/Integration/deployment-smoke.php
+          }
+          ihub up
+          smoke create hub
+          ihub up
+          smoke verify hub
+          cat >> "$IHUB_CI_ROOT/topology.yaml" <<'YAML'
+          services:
+            integrations:
+              modules: [default-values, telegram]
+          YAML
+          ihub up
+          smoke verify integrations
+          worker=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=worker-integrations")
+          docker stop -t 10 "$worker"
+          smoke worker-down integrations
+          docker start "$worker"
+          smoke verify integrations
+          ihub rollback
+          smoke verify hub
+          ihub down
+      - name: Remove the disposable project's containers and volumes
+        if: always() && env.IHUB_CI_ROOT != ''
+        run: |
+          set -eu
+          state="$IHUB_CI_ROOT/state/ihub-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          if [ -f "$state/secrets.env" ]; then
+            for spec in "$state"/releases/*/compose.json; do
+              if [ -f "$spec" ]; then
+                docker compose --env-file "$state/secrets.env" -f "$spec" down --remove-orphans --volumes
+              fi
+            done
+          fi

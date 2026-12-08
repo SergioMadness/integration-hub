@@ -3,6 +3,7 @@
 namespace App\Workflows;
 
 use App\Models\User;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use professionalweb\IntegrationHub\Code\CodeOptions;
@@ -11,8 +12,8 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Models\Subsys
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Services\SubsystemPool;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
-use professionalweb\IntegrationHub\Mcp\McpOptions;
 use professionalweb\IntegrationHub\SendData\Services\ConnectedRequest;
+use RuntimeException;
 
 class WorkflowDefinitions
 {
@@ -30,6 +31,23 @@ class WorkflowDefinitions
             ];
         }
         $catalog['run-workflow']['options']['flow_id'] = ['name' => 'Дочерний процесс', 'type' => 'select', 'choices' => [], 'placeholder' => 'Выберите процесс'];
+        foreach ([ConversationContext::READ => 'Прочитать контекст', ConversationContext::SAVE => 'Сохранить контекст'] as $id => $name) {
+            $catalog[$id] = [
+                'id' => $id, 'name' => $name, 'module' => ['id' => 'conversation', 'name' => 'Контекст диалога'],
+                'options' => [], 'available_fields' => $id === ConversationContext::SAVE ? ['state' => 'Сохраняемые поля'] : [],
+                'out_fields' => ['state' => 'Состояние диалога'],
+            ];
+        }
+        $path = config('deployment.enabled') ? config('deployment.catalog_path') : null;
+        $operations = $path ? File::json($path, JSON_THROW_ON_ERROR) : $this->installedOperations();
+
+        return $catalog + $this->selectedOperations($operations);
+    }
+
+    /** Read provider metadata directly, including on the migration image before the shared catalog exists. */
+    public function installedOperations(): array
+    {
+        $catalog = [];
         foreach ($this->pool->getAll() as $item) {
             $schema = $item['options'];
             $id = $item['subsystemId'];
@@ -55,6 +73,20 @@ class WorkflowDefinitions
         }
 
         return $catalog;
+    }
+
+    public function selectedOperations(array $operations): array
+    {
+        if (! config('deployment.enabled')) {
+            return $operations;
+        }
+        $selected = config('deployment.operations');
+        $missing = array_diff_key($selected, $operations);
+        if ($missing !== []) {
+            throw new RuntimeException('В каталоге установки отсутствуют операции: '.implode(', ', array_keys($missing)));
+        }
+
+        return array_intersect_key($operations, $selected);
     }
 
     /** @return array{id: string, name: string} */
@@ -89,8 +121,8 @@ class WorkflowDefinitions
         foreach ($catalog as &$block) {
             $block['options'] = array_diff_key($block['options'], array_flip(self::PERSONAL_OPTIONS));
         }
-        if (isset($catalog[McpOptions::ID])) {
-            $catalog[McpOptions::ID]['options']['tool']['type'] = 'string';
+        if (isset($catalog['mcp-call-tool'])) {
+            $catalog['mcp-call-tool']['options']['tool']['type'] = 'string';
         }
 
         return $catalog;
@@ -122,16 +154,16 @@ class WorkflowDefinitions
             if ($type === 'telegram-send' && isset($options['message_template']) && ! is_string($options['message_template'])) {
                 WorkflowGraph::invalid("Шаблон сообщения блока «{$id}» должен быть текстом.");
             }
-            if ($type === CodeOptions::ID) {
+            if ($type === 'execute-code') {
                 try {
                     CodeOptions::validate($options);
                 } catch (\DomainException $exception) {
                     WorkflowGraph::invalid("Блок «{$id}». ".$exception->getMessage());
                 }
             }
-            if (! $forTemplate && ($type === McpOptions::ID || ($type === 'send-data' && filled($options['connection_id'] ?? null)))) {
+            if (! $forTemplate && ($type === 'mcp-call-tool' || ($type === 'send-data' && filled($options['connection_id'] ?? null)))) {
                 try {
-                    $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $type === McpOptions::ID ? 'mcp' : 'http');
+                    $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $type === 'mcp-call-tool' ? 'mcp' : 'http');
                     if ($type === 'send-data') {
                         ConnectedRequest::url($connection, $options['path'] ?? '');
                     } elseif (! is_string($options['tool'] ?? null) || trim($options['tool']) === '') {

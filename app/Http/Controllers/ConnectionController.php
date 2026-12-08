@@ -53,13 +53,14 @@ class ConnectionController extends Controller
         return to_route('connections.index');
     }
 
-    public function tools(Request $request, string $connection, McpTools $tools): JsonResponse
+    public function tools(Request $request, string $connection): JsonResponse
     {
+        abort_unless(class_exists(McpTools::class), 404);
         $record = $this->owned($request, $connection);
         abort_unless($record->kind === 'mcp', 404);
         Gate::authorize('contact-connection', $record);
         try {
-            return response()->json($tools->catalog($record))->header('Cache-Control', 'no-store');
+            return response()->json(app(McpTools::class)->catalog($record))->header('Cache-Control', 'no-store');
         } catch (DomainException $exception) {
             return response()->json(['message' => $exception->getMessage()], 502);
         }

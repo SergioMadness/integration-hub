@@ -1,0 +1,186 @@
+{
+  "packages": [
+    {
+      "name": "professionalweb/payment-laravel",
+      "x-ihub-cache-sha256": ["60c767e1b6aa1e0537f32b6312cbcc71039a88a491f299c1a278d4d716acc07c"],
+      "version": "dev-develop",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/SergioMadness/payment-laravel.git",
+        "reference": "dec0232232ea93796f6a8078c5950e7d60baa418"
+      },
+      "dist": {
+        "type": "zip",
+        "url": "https://api.github.com/repos/SergioMadness/payment-laravel/zipball/dec0232232ea93796f6a8078c5950e7d60baa418",
+        "reference": "dec0232232ea93796f6a8078c5950e7d60baa418",
+        "shasum": ""
+      },
+      "require": {
+        "php": ">=7.4"
+      },
+      "suggest": {
+        "professionalweb/payment-laravel-cnp": "Driver for Processing.kz",
+        "professionalweb/payment-laravel-payonline": "Driver for PayOnline",
+        "professionalweb/payment-laravel-tinkoff": "Driver for Tinkoff",
+        "professionalweb/payment-laravel-upc": "Driver for UA processing",
+        "professionalweb/payment-laravel-yandex": "Driver for Kassa.Yandex"
+      },
+      "type": "library",
+      "extra": {
+        "laravel": {
+          "providers": [
+            "professionalweb\\payment\\PaymentProvider"
+          ]
+        }
+      },
+      "autoload": {
+        "psr-4": {
+          "professionalweb\\payment\\": "src/"
+        }
+      },
+      "notification-url": "https://packagist.org/downloads/",
+      "license": [
+        "MIT"
+      ],
+      "authors": [
+        {
+          "name": "Zinchenko Sergey",
+          "email": "zinchenko@web-development.pw"
+        }
+      ],
+      "description": "Payment drivers for laravel",
+      "homepage": "http://web-development.pw/",
+      "keywords": [
+        "CNP Processing GmbH",
+        "composer",
+        "laravel",
+        "payment system",
+        "payonline",
+        "processing.kz",
+        "professional web",
+        "pwf",
+        "tinkoff",
+        "upc.ua",
+        "web-development.pw",
+        "yandex.kassa"
+      ],
+      "support": {
+        "email": "info@web-development.pw",
+        "issues": "https://github.com/SergioMadness/payment-laravel/issues",
+        "source": "https://github.com/SergioMadness/payment-laravel/releases",
+        "wiki": "https://github.com/SergioMadness/payment-laravel/wiki"
+      },
+      "time": "2026-10-20T21:34:15+00:00"
+    },
+    {
+      "name": "professionalweb/payment-laravel-paycloud",
+      "x-ihub-cache-sha256": ["fe170ffdf38e89c6fb5518bfadb55b8f6ee4f463cc1eb16811e519d4561fcc93"],
+      "version": "dev-develop",
+      "source": {
+        "type": "git",
+        "url": "git@github.com:SergioMadness/payment-laravel-paycloud.git",
+        "reference": "1a39e193495fcd6961f004e89e510cbac2a91671"
+      },
+      "dist": {
+        "type": "zip",
+        "url": "https://api.github.com/repos/SergioMadness/payment-laravel-paycloud/zipball/1a39e193495fcd6961f004e89e510cbac2a91671",
+        "reference": "1a39e193495fcd6961f004e89e510cbac2a91671",
+        "shasum": ""
+      },
+      "require": {
+        "php": ">=7.1.3",
+        "professionalweb/payment-laravel": "dev-develop",
+        "professionalweb/paymentgate-lib": "dev-develop"
+      },
+      "type": "library",
+      "extra": {
+        "laravel": {
+          "providers": [
+            "professionalweb\\payment\\PaycloudProvider"
+          ]
+        }
+      },
+      "autoload": {
+        "psr-4": {
+          "professionalweb\\payment\\": "src/"
+        }
+      },
+      "license": [
+        "MIT"
+      ],
+      "authors": [
+        {
+          "name": "Zinchenko Sergey",
+          "email": "zinchenko@getlms.online"
+        }
+      ],
+      "description": "Driver for Paycloud (PayRouter)",
+      "homepage": "https://getlms.online/",
+      "keywords": [
+        "composer",
+        "getlms",
+        "getlms.online",
+        "laravel",
+        "paycloud",
+        "payment system",
+        "payrouter"
+      ],
+      "support": {
+        "source": "https://github.com/SergioMadness/payment-laravel-paycloud/tree/develop",
+        "issues": "https://github.com/SergioMadness/payment-laravel-paycloud/issues"
+      },
+      "time": "2026-09-28T20:50:35+00:00"
+    },
+    {
+      "name": "professionalweb/paymentgate-lib",
+      "x-ihub-cache-sha256": ["01c76fb2fb10b0295a24386ca48e0de173c714075fb2a529a0e371a5f8ccf0b3"],
+      "version": "dev-develop",
+      "source": {
+        "type": "git",
+        "url": "https://github.com/professional-web/payment-gate-lib.git",
+        "reference": "bb57d0872ca5f837af34ca39643f57d39e48c54c"
+      },
+      "dist": {
+        "type": "zip",
+        "url": "https://api.github.com/repos/professional-web/payment-gate-lib/zipball/bb57d0872ca5f837af34ca39643f57d39e48c54c",
+        "reference": "bb57d0872ca5f837af34ca39643f57d39e48c54c",
+        "shasum": ""
+      },
+      "require": {
+        "php": ">=7.1.3"
+      },
+      "default-branch": true,
+      "type": "library",
+      "extra": {
+        "laravel": {
+          "providers": [
+            "professionalweb\\Paycloud\\Providers\\PaycloudProvider"
+          ]
+        }
+      },
+      "autoload": {
+        "classmap": [],
+        "psr-4": {
+          "professionalweb\\Paycloud\\": "src/"
+        },
+        "files": []
+      },
+      "license": [
+        "MIT"
+      ],
+      "description": "Library to communicate with Paymentgate API",
+      "keywords": [
+        "api",
+        "laravel",
+        "paycloud",
+        "paymentgate",
+        "professionalweb"
+      ],
+      "support": {
+        "source": "https://github.com/professional-web/payment-gate-lib/tree/develop",
+        "issues": "https://github.com/professional-web/payment-gate-lib/issues"
+      },
+      "time": "2022-06-15T10:15:49+00:00"
+    }
+  ]
+}

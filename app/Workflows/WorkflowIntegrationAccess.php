@@ -4,14 +4,12 @@ namespace App\Workflows;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
-use professionalweb\IntegrationHub\Code\CodeOptions;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
-use professionalweb\IntegrationHub\Mcp\McpOptions;
 
 class WorkflowIntegrationAccess
 {
-    private const LOCAL = ['start', 'condition', 'default-values', 'mapper', 'value-mapper', 'get-value-map', 'pair-exists', CodeOptions::ID, 'run-workflow'];
+    private const LOCAL = ['start', 'condition', 'default-values', 'mapper', 'value-mapper', 'get-value-map', 'pair-exists', 'execute-code', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE];
 
     public function __construct(private readonly WorkflowDefinitions $definitions) {}
 
@@ -31,7 +29,7 @@ class WorkflowIntegrationAccess
                     if (self::isPersonalConnection($type, $options)) {
                         $connectionId = $options['connection_id'];
                         if (! isset($checked[$connectionId])) {
-                            $connection = ExternalConnection::forStep($connectionId, $flow->owner_id, $type === McpOptions::ID ? 'mcp' : 'http');
+                            $connection = ExternalConnection::forStep($connectionId, $flow->owner_id, $type === 'mcp-call-tool' ? 'mcp' : 'http');
                             $gate->authorize('contact-connection', $connection);
                             $checked[$connectionId] = true;
                         }
@@ -65,6 +63,6 @@ class WorkflowIntegrationAccess
 
     private static function isPersonalConnection(string $type, array $options): bool
     {
-        return filled($options['connection_id'] ?? null) && in_array($type, ['send-data', McpOptions::ID], true);
+        return filled($options['connection_id'] ?? null) && in_array($type, ['send-data', 'mcp-call-tool'], true);
     }
 }

@@ -11,6 +11,13 @@
             <template x-if="isInputNode(selectedNode.id)">
                 <button type="button" class="wf-secondary" @click="openFields(null, 'Поля формы запуска')">Настроить поля запуска</button>
             </template>
+            <template x-if="['read-context', 'save-context'].includes(selectedNode.subsystem)">
+                <div class="space-y-1 text-xs text-slate-600">
+                    <p>Передайте во входных данных процесса <code>chat_id</code>. Для Telegram также подойдёт <code>message.chat.id</code>. Если у процесса несколько ботов, передавайте и <code>bot_id</code>.</p>
+                    <p x-show="selectedNode.subsystem === 'read-context'">Сохранённые поля доступны на выходе в <code>state</code>. При первом сообщении и в начале проверки схемы контекст пуст.</p>
+                    <p x-show="selectedNode.subsystem === 'save-context'">Сопоставьте поля с <code>state</code>, например с <code>state.stage</code>. Успешный запуск обновит переданные поля верхнего уровня. В проверке схемы изменения действуют только до конца проверки.</p>
+                </div>
+            </template>
             <template x-for="[key, opt] in Object.entries(subsystem(selectedNode.subsystem)?.options ?? {})" :key="selectedNode.id + ':' + key">
                 <div class="block text-xs font-medium"
                      x-show="selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || @js(isset($managedTemplate)) || !!selectedNode._process_options.connection_id)"

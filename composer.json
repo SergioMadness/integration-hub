@@ -47,10 +47,6 @@
         },
         {
             "type": "git",
-            "url": "git@github.com:SergioMadness/laravel-sendsay.git"
-        },
-        {
-            "type": "git",
             "url": "git@github.com:SergioMadness/integration-hub-interface.git"
         },
         {

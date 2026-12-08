@@ -1,0 +1,193 @@
+{
+  "common": {
+    "directory": "integration-hub-common",
+    "role": "shared",
+    "operations": []
+  },
+  "db": {
+    "directory": "integration-hub-db",
+    "role": "shared",
+    "operations": []
+  },
+  "connections": {
+    "directory": "integration-hub-connections",
+    "role": "shared",
+    "operations": []
+  },
+  "supervisor": {
+    "directory": "integration-hub-supervisor",
+    "role": "core",
+    "operations": []
+  },
+  "api": {
+    "directory": "integration-hub-api",
+    "role": "host",
+    "operations": [],
+    "http": [
+      "/api/v1/events",
+      "/api/v1/events/"
+    ]
+  },
+  "buffer": {
+    "directory": "integration-hub-buffer",
+    "role": "host",
+    "operations": [],
+    "requires": [
+      "api",
+      "bitrix24"
+    ],
+    "schedule": true
+  },
+  "interface": {
+    "directory": "integration-hub-interface",
+    "role": "legacy",
+    "operations": []
+  },
+  "advcake": {
+    "directory": "integration-hub-adcake",
+    "role": "module",
+    "operations": [],
+    "http": [
+      "/api/v1/advcake/export"
+    ],
+    "requires": [
+      "aggregation"
+    ]
+  },
+  "aggregation": {
+    "directory": "integration-hub-aggregation",
+    "role": "module",
+    "operations": [
+      "aggregation",
+      "aggregation-get-item"
+    ]
+  },
+  "ai": {
+    "directory": "integration-hub-ai",
+    "role": "module",
+    "operations": [
+      "ai-openai",
+      "ai-claude-code",
+      "ai-yandexgpt",
+      "ai-local"
+    ]
+  },
+  "bitrix24": {
+    "directory": "integration-hub-bitrix",
+    "role": "module",
+    "operations": [
+      "bitrix-check-duplicates",
+      "bitrix-contact",
+      "bitrix-convert-currency",
+      "bitrix-create-deal",
+      "bitrix-get-contact",
+      "bitrix-get-deal",
+      "bitrix-get-invoice",
+      "bitrix-get-lead",
+      "bitrix-get-product",
+      "bitrix-invoice",
+      "bitrix-get-employee-status",
+      "bitrix-lead-distribution",
+      "bitrix-lead",
+      "bitrix-search-contact",
+      "bitrix-search-deal",
+      "bitrix-search-lead",
+      "bitrix-set-invoice-status",
+      "bitrix-update-deal",
+      "bitrix-update-invoice",
+      "bitrix-update-lead",
+      "bitrix-workflow"
+    ]
+  },
+  "code": {
+    "directory": "integration-hub-code",
+    "role": "module",
+    "operations": [
+      "execute-code"
+    ],
+    "editor_dependency": true
+  },
+  "default-values": {
+    "directory": "integration-hub-default-values",
+    "role": "module",
+    "operations": [
+      "default-values"
+    ]
+  },
+  "lms": {
+    "directory": "integration-hub-lms",
+    "role": "module",
+    "operations": [
+      "lms-register-user",
+      "lms-get-user",
+      "lms-give-access"
+    ]
+  },
+  "mapper": {
+    "directory": "integration-hub-mapper",
+    "role": "module",
+    "operations": [
+      "mapper"
+    ]
+  },
+  "mcp": {
+    "directory": "integration-hub-mcp",
+    "role": "module",
+    "operations": [
+      "mcp-call-tool"
+    ],
+    "editor_dependency": true
+  },
+  "paycloud": {
+    "directory": "integration-hub-paycloud",
+    "role": "module",
+    "operations": [
+      "paycloud-payment-link"
+    ]
+  },
+  "postaffiliate": {
+    "directory": "integration-hub-postaffiliate",
+    "role": "module",
+    "operations": [
+      "postaffiliate-new-transaction",
+      "postaffiliate-get-transaction",
+      "postaffiliate-set-status",
+      "postaffiliate-update-event"
+    ]
+  },
+  "send-data": {
+    "directory": "integration-hub-send-data",
+    "role": "module",
+    "operations": [
+      "send-data"
+    ],
+    "editor_dependency": true
+  },
+  "sendsay": {
+    "directory": "integration-hub-sendsay",
+    "role": "module",
+    "operations": [
+      "sendsay-send-data"
+    ]
+  },
+  "telegram": {
+    "directory": "integration-hub-telegram",
+    "role": "module",
+    "operations": [
+      "telegram-send"
+    ],
+    "http": [
+      "/api/v1/telegram/callback",
+      "/api/v1/tg/"
+    ]
+  },
+  "value-mapper": {
+    "directory": "integration-hub-value-map",
+    "role": "module",
+    "operations": [
+      "value-mapper",
+      "get-value-map",
+      "pair-exists"
+    ]
+  }
+}

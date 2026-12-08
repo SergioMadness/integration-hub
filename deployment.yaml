@@ -1,0 +1,4 @@
+# Run all business modules in the main application.
+modules: all
+default_application: hub
+services: {}

@@ -1,5 +1,4 @@
 * text=auto eol=lf
-/packages/*.zip binary
 
 *.blade.php diff=html
 *.css diff=css

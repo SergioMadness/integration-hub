@@ -10,28 +10,8 @@
     "license": "MIT",
     "repositories": [
         {
-            "type": "composer",
-            "url": "packages"
-        },
-        {
             "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-ai.git"
-        },
-        {
-            "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-code.git"
-        },
-        {
-            "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-connections.git"
-        },
-        {
-            "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-mcp.git"
-        },
-        {
-            "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-value-mapper.git"
+            "url": "git@github.com:SergioMadness/integration-hub-advcake.git"
         },
         {
             "type": "git",
@@ -39,11 +19,39 @@
         },
         {
             "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-advcake.git"
+            "url": "git@github.com:SergioMadness/integration-hub-ai.git"
         },
         {
             "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-sendsay.git"
+            "url": "git@github.com:SergioMadness/integration-hub-amocrm.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-bitrix24.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-code.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-common.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-connections.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-db.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-default-values.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-google-docs.git"
         },
         {
             "type": "git",
@@ -51,7 +59,35 @@
         },
         {
             "type": "git",
-            "url": "git@github.com:SergioMadness/integration-hub-bitrix24.git"
+            "url": "git@github.com:SergioMadness/integration-hub-mapper.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-mcp.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-send-data.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-sendsay.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-supervisor.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-telegram.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-value-mapper.git"
+        },
+        {
+            "type": "git",
+            "url": "git@github.com:SergioMadness/integration-hub-yandex-metrika.git"
         }
     ],
     "require": {
@@ -102,8 +138,7 @@
     },
     "scripts": {
         "workspace:refresh": [
-            "python scripts/package-workspace.py",
-            "@composer update professionalweb/integration-hub-ai professionalweb/integration-hub-amocrm professionalweb/integration-hub-code professionalweb/integration-hub-connections professionalweb/integration-hub-db professionalweb/integration-hub-google-docs professionalweb/integration-hub-mcp professionalweb/integration-hub-send-data professionalweb/integration-hub-messenger professionalweb/integration-hub-yandex-metrika --minimal-changes --no-scripts",
+            "@composer update \"professionalweb/integration-hub-*\" --minimal-changes --no-scripts",
             "@composer run-script post-autoload-dump"
         ],
         "setup": [
@@ -149,7 +184,10 @@
     },
     "config": {
         "optimize-autoloader": true,
-        "preferred-install": "dist",
+        "preferred-install": {
+            "professionalweb/integration-hub-*": "source",
+            "*": "dist"
+        },
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,

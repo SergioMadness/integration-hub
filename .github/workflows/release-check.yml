@@ -61,7 +61,7 @@ jobs:
           gh auth setup-git --hostname github.com
           git config --global url."https://github.com/".insteadOf git@github.com:
           composer validate --no-check-publish
-          composer install --prefer-dist --no-interaction --no-progress
+          composer install --no-interaction --no-progress
           composer check-platform-reqs
       - name: Build and test the editor
         run: |

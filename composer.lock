@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "57d123e2f334ade4bc0ef3575ab8abed",
+    "content-hash": "b4d8402f6b7ca4c47e6a832f68b7134f",
     "packages": [
         {
             "name": "brick/math",
@@ -3788,11 +3788,10 @@
         {
             "name": "professionalweb/integration-hub-amocrm",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-amocrm.zip",
-                "reference": "cb969961a9297c5241db68592649c1f9303abc7ea5fd914ce63bc54ea350b62c",
-                "shasum": "04a1ce6256504a09cc59ae45fca8875aa84efbe1"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-amocrm.git",
+                "reference": "5fe37f2ff7709a95bc5248bfb2fac24247359688"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -3800,6 +3799,7 @@
                 "professionalweb/integration-hub-common": "dev-develop",
                 "professionalweb/integration-hub-connections": "dev-develop"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -3816,7 +3816,8 @@
             "license": [
                 "MIT"
             ],
-            "description": "amoCRM leads, contacts, tasks, notes and Salesbot operations for Integration Hub workflows"
+            "description": "amoCRM leads, contacts, tasks, notes and Salesbot operations for Integration Hub workflows",
+            "time": "2026-12-10T14:16:24+00:00"
         },
         {
             "name": "professionalweb/integration-hub-bitrix24",
@@ -3824,7 +3825,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-bitrix24.git",
-                "reference": "1e6e790661f10a2cec2a12bb6bbce674d19da624"
+                "reference": "c6c3cc96f26f97b56a3464645f27934bc2e06450"
             },
             "require": {
                 "mesilov/bitrix24-php-sdk": "*",
@@ -3859,7 +3860,7 @@
                 "laravel",
                 "proxy"
             ],
-            "time": "2026-05-16T11:54:49+00:00"
+            "time": "2026-12-11T10:52:51+00:00"
         },
         {
             "name": "professionalweb/integration-hub-code",
@@ -3899,14 +3900,8 @@
             "version": "dev-develop",
             "source": {
                 "type": "git",
-                "url": "https://github.com/SergioMadness/integration-hub-common.git",
-                "reference": "368e1ca1d433dac5cf2a0e93a8b6abdd348d00a8"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/SergioMadness/integration-hub-common/zipball/368e1ca1d433dac5cf2a0e93a8b6abdd348d00a8",
-                "reference": "368e1ca1d433dac5cf2a0e93a8b6abdd348d00a8",
-                "shasum": ""
+                "url": "git@github.com:SergioMadness/integration-hub-common.git",
+                "reference": "178ee4aa1327c5b3db9ad90975e43f435f1aa291"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -3922,12 +3917,14 @@
                 }
             },
             "autoload": {
+                "classmap": [],
                 "psr-4": {
                     "professionalweb\\IntegrationHub\\IntegrationHubCommon\\": "src/"
-                },
+                }
+            },
+            "autoload-dev": {
                 "classmap": []
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -3939,11 +3936,7 @@
                 "laravel",
                 "proxy"
             ],
-            "support": {
-                "issues": "https://github.com/SergioMadness/integration-hub-common/issues",
-                "source": "https://github.com/SergioMadness/integration-hub-common/tree/develop"
-            },
-            "time": "2026-05-16T12:07:38+00:00"
+            "time": "2026-12-08T13:39:53+00:00"
         },
         {
             "name": "professionalweb/integration-hub-connections",
@@ -3951,7 +3944,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-connections.git",
-                "reference": "068df20de56207e5e6895617b435814352119640"
+                "reference": "65ae3da64d7c848ba0a86c4111898f9e14eb1de2"
             },
             "require": {
                 "ext-curl": "*",
@@ -3977,20 +3970,20 @@
                 "MIT"
             ],
             "description": "Owner-scoped external connections for Integration Hub",
-            "time": "2026-12-07T17:24:24+00:00"
+            "time": "2026-12-11T10:52:51+00:00"
         },
         {
             "name": "professionalweb/integration-hub-db",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-db.zip",
-                "reference": "250c9d6531aad60fb7b3d3fd9cc84f80bf1d749bd61d01e74b7205e3467f16ca",
-                "shasum": "be19025e2588f111e61849caff9d64ba37ad458f"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-db.git",
+                "reference": "d2ca5149ffe9ab8a9ef2bb4bf943f1b8cb140cea"
             },
             "require": {
                 "laravel/framework": "^13.0",
                 "php": ">=8.4",
+                "professionalweb/integration-hub-common": "dev-develop",
                 "ramsey/uuid": "^4.0"
             },
             "type": "library",
@@ -4023,21 +4016,16 @@
                 "integration",
                 "laravel",
                 "proxy"
-            ]
+            ],
+            "time": "2026-12-08T13:39:54+00:00"
         },
         {
             "name": "professionalweb/integration-hub-default-values",
             "version": "dev-develop",
             "source": {
                 "type": "git",
-                "url": "https://github.com/SergioMadness/integration-hub-default-values.git",
+                "url": "git@github.com:SergioMadness/integration-hub-default-values.git",
                 "reference": "41dd6f3494f906b58df9d4e2b23a5bf655eea642"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/SergioMadness/integration-hub-default-values/zipball/41dd6f3494f906b58df9d4e2b23a5bf655eea642",
-                "reference": "41dd6f3494f906b58df9d4e2b23a5bf655eea642",
-                "shasum": ""
             },
             "require": {
                 "php": ">=8.4",
@@ -4052,12 +4040,14 @@
                 }
             },
             "autoload": {
+                "classmap": [],
                 "psr-4": {
                     "professionalweb\\IntegrationHub\\DefaultValues\\": "src/"
-                },
+                }
+            },
+            "autoload-dev": {
                 "classmap": []
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -4069,20 +4059,15 @@
                 "laravel",
                 "proxy"
             ],
-            "support": {
-                "issues": "https://github.com/SergioMadness/integration-hub-default-values/issues",
-                "source": "https://github.com/SergioMadness/integration-hub-default-values/tree/develop"
-            },
             "time": "2026-05-16T12:08:49+00:00"
         },
         {
             "name": "professionalweb/integration-hub-google-docs",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-google-docs.zip",
-                "reference": "ee68bb364a8cec1cabe9fa5c5fa9d1d146d8a2b52e9dd429659889a7432fbcec",
-                "shasum": "d4d27b4897ddd281f248d033ea1728073ffebde1"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-google-docs.git",
+                "reference": "888b6096a2006d3ea212af7dad3d73682e4deeb0"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -4090,6 +4075,7 @@
                 "professionalweb/integration-hub-common": "dev-develop",
                 "professionalweb/integration-hub-connections": "dev-develop"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4106,21 +4092,16 @@
             "license": [
                 "MIT"
             ],
-            "description": "Google Docs editing and Google Drive document operations for Integration Hub workflows"
+            "description": "Google Docs editing and Google Drive document operations for Integration Hub workflows",
+            "time": "2026-12-11T10:52:51+00:00"
         },
         {
             "name": "professionalweb/integration-hub-mapper",
             "version": "dev-develop",
             "source": {
                 "type": "git",
-                "url": "https://github.com/SergioMadness/integration-hub-mapper.git",
+                "url": "git@github.com:SergioMadness/integration-hub-mapper.git",
                 "reference": "6fa26ba08a8774abd2127a7422599f23a528cac1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/SergioMadness/integration-hub-mapper/zipball/6fa26ba08a8774abd2127a7422599f23a528cac1",
-                "reference": "6fa26ba08a8774abd2127a7422599f23a528cac1",
-                "shasum": ""
             },
             "require": {
                 "php": ">=8.4"
@@ -4135,12 +4116,14 @@
                 }
             },
             "autoload": {
+                "classmap": [],
                 "psr-4": {
                     "professionalweb\\IntegrationHub\\Mapper\\": "src/"
-                },
+                }
+            },
+            "autoload-dev": {
                 "classmap": []
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -4152,10 +4135,6 @@
                 "mapper",
                 "proxy"
             ],
-            "support": {
-                "issues": "https://github.com/SergioMadness/integration-hub-mapper/issues",
-                "source": "https://github.com/SergioMadness/integration-hub-mapper/tree/develop"
-            },
             "time": "2026-05-16T12:09:27+00:00"
         },
         {
@@ -4197,11 +4176,10 @@
         {
             "name": "professionalweb/integration-hub-messenger",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-messenger.zip",
-                "reference": "d4fc6160780bd90b840fd1c3efca66ae6bde15490d474a806b8f76b1d227408b",
-                "shasum": "ed2ff73292f0498df4fad18613e0223fc9a6457c"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-telegram.git",
+                "reference": "65c26620a380383441d212c5f1534a105885e2e6"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -4209,6 +4187,7 @@
                 "professionalweb/integration-hub-common": "dev-develop",
                 "professionalweb/integration-hub-connections": "dev-develop"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4236,22 +4215,23 @@
                 "laravel",
                 "slack",
                 "telegram"
-            ]
+            ],
+            "time": "2026-12-11T10:52:52+00:00"
         },
         {
             "name": "professionalweb/integration-hub-send-data",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-send-data.zip",
-                "reference": "d79c2fe3d8eb5ee367d35ef464b78fe5951776b5df42e94d78106a5416b0bbb0",
-                "shasum": "411adc22c72ebfe44bbee5626fc3375641167b94"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-send-data.git",
+                "reference": "0f090baffeff37c715b8a2ed4cfde559ad5f75c8"
             },
             "require": {
                 "php": ">=8.4",
                 "professionalweb/integration-hub-common": "dev-develop",
                 "professionalweb/integration-hub-connections": "dev-develop"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4279,21 +4259,16 @@
                 "laravel",
                 "proxy",
                 "send data"
-            ]
+            ],
+            "time": "2026-12-11T10:52:52+00:00"
         },
         {
             "name": "professionalweb/integration-hub-supervisor",
             "version": "dev-develop",
             "source": {
                 "type": "git",
-                "url": "https://github.com/SergioMadness/integration-hub-supervisor.git",
-                "reference": "b6312d043a169476d6121082d9465079141b1121"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/SergioMadness/integration-hub-supervisor/zipball/b6312d043a169476d6121082d9465079141b1121",
-                "reference": "b6312d043a169476d6121082d9465079141b1121",
-                "shasum": ""
+                "url": "git@github.com:SergioMadness/integration-hub-supervisor.git",
+                "reference": "eab128856afc89eb4ce8c4872b73dbefef6a4e98"
             },
             "require": {
                 "php": ">=8.4",
@@ -4308,12 +4283,16 @@
                 }
             },
             "autoload": {
+                "classmap": [],
                 "psr-4": {
                     "professionalweb\\IntegrationHub\\Supervisor\\": "src/"
-                },
-                "classmap": []
+                }
             },
-            "notification-url": "https://packagist.org/downloads/",
+            "autoload-dev": {
+                "classmap": [
+                    "tests/"
+                ]
+            },
             "license": [
                 "MIT"
             ],
@@ -4325,11 +4304,7 @@
                 "proxy",
                 "supervisor"
             ],
-            "support": {
-                "issues": "https://github.com/SergioMadness/integration-hub-supervisor/issues",
-                "source": "https://github.com/SergioMadness/integration-hub-supervisor/tree/develop"
-            },
-            "time": "2026-05-16T12:11:43+00:00"
+            "time": "2026-12-08T13:39:56+00:00"
         },
         {
             "name": "professionalweb/integration-hub-value-mapper",
@@ -4337,11 +4312,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-value-mapper.git",
-                "reference": "bfb5985f7fab1159c2eea84013fbec382c1de220"
+                "reference": "ae18a86c068a42edcc79796496d30ace18e5a98a"
             },
             "require": {
                 "php": ">=8.4",
-                "professionalweb/integration-hub-common": "dev-develop"
+                "professionalweb/integration-hub-common": "dev-develop",
+                "professionalweb/integration-hub-db": "dev-develop"
             },
             "default-branch": true,
             "type": "library",
@@ -4372,16 +4348,15 @@
                 "mapper",
                 "proxy"
             ],
-            "time": "2026-05-16T12:12:23+00:00"
+            "time": "2026-12-08T13:39:57+00:00"
         },
         {
             "name": "professionalweb/integration-hub-yandex-metrika",
             "version": "dev-develop",
-            "dist": {
-                "type": "zip",
-                "url": "packages/integration-hub-yandex-metrika.zip",
-                "reference": "b64133c0f456ff297aab23a71ac13a5abc0c1a0d832316443b89792d45cbbd89",
-                "shasum": "a66641d73a28bd1746abbd4f7218dfcfd2cf5a9e"
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-yandex-metrika.git",
+                "reference": "ad33308b169842c3fdfd27f2beb8722e546dacd1"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -4389,6 +4364,7 @@
                 "professionalweb/integration-hub-common": "dev-develop",
                 "professionalweb/integration-hub-connections": "dev-develop"
             },
+            "default-branch": true,
             "type": "library",
             "extra": {
                 "laravel": {
@@ -4405,7 +4381,8 @@
             "license": [
                 "MIT"
             ],
-            "description": "Yandex Metrika reports and offline conversions for Integration Hub workflows"
+            "description": "Yandex Metrika reports and offline conversions for Integration Hub workflows",
+            "time": "2026-12-11T10:52:53+00:00"
         },
         {
             "name": "psr/clock",

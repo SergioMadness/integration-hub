@@ -12,7 +12,6 @@ import re
 import shutil
 import subprocess
 import sys
-import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -105,26 +104,18 @@ def package_selection(workspace, modules, *, rabbitmq=False):
     return host, requirements, selected, local, lock_dirs, sorted(extensions)
 
 
-def archive_package(source, destination):
+def stage_workspace_package(source, destination):
     paths = [source / "composer.json", *source.glob("LICENSE*")]
     for directory in RUNTIME_DIRS:
         paths.extend((source / directory).rglob("*"))
-    with zipfile.ZipFile(destination, "w") as archive:
-        for path in sorted(paths):
-            relative = path.relative_to(source)
-            if path.is_symlink() or any(part.startswith(".") or part in {"node_modules", "vendor", "__pycache__"}
-                                        for part in relative.parts):
-                continue
-            if path.is_file():
-                entry = zipfile.ZipInfo(relative.as_posix())
-                entry.create_system = 3
-                entry.external_attr = 0o100644 << 16
-                archive.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
-    data = destination.read_bytes()
-    return {
-        "type": "zip", "url": f"deployment-packages/{destination.name}",
-        "reference": hashlib.sha256(data).hexdigest(), "shasum": hashlib.sha1(data).hexdigest(),
-    }
+    for path in paths:
+        relative = path.relative_to(source)
+        if any(part.startswith(".") or part in {"node_modules", "vendor", "__pycache__"} for part in relative.parts):
+            continue
+        if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(source.resolve()):
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
 
 
 def composer_cache_dir():
@@ -187,33 +178,40 @@ def stage_packages(workspace, destination, modules, *, rabbitmq=False):
     repository = destination / "deployment-packages"
     repository.mkdir(parents=True, exist_ok=True)
     packages = {}
+    versions = {}
     for name, metadata in sorted(selected.items()):
+        if name in local:
+            source = local[name]
+            stage_workspace_package(source, destination / "workspace" / source.name)
+            versions[name] = metadata["version"]
+            continue
         package = metadata.copy()
         archive_name = name.replace("/", "--") + ".zip"
-        if name in local:
-            package["dist"] = archive_package(local[name], repository / archive_name)
-        else:
-            dist = package.get("dist", {}).copy()
-            url = urlsplit(dist.get("url", ""))
-            if not url.scheme and url.path and dist.get("shasum"):
-                src = lock_dirs[name] / url.path
-                if hashlib.sha1(src.read_bytes()).hexdigest() != dist["shasum"]:
-                    raise ValueError(f"Incorrect archive checksum for {name}")
-                shutil.copyfile(src, repository / archive_name)
-                dist["url"] = f"deployment-packages/{archive_name}"
-            elif url.scheme != "https" or url.username or url.password or not (dist.get("reference") or dist.get("shasum")):
-                raise ValueError(f"{name} requires a pinned HTTPS dist or a checksummed local archive")
-            elif stage_cached_dist(package, repository / archive_name):
-                dist["url"] = f"deployment-packages/{archive_name}"
-                dist["shasum"] = hashlib.sha1((repository / archive_name).read_bytes()).hexdigest()
-            package["dist"] = dist
+        dist = package.get("dist", {}).copy()
+        url = urlsplit(dist.get("url", ""))
+        if not url.scheme and url.path and dist.get("shasum"):
+            src = lock_dirs[name] / url.path
+            if hashlib.sha1(src.read_bytes()).hexdigest() != dist["shasum"]:
+                raise ValueError(f"Incorrect archive checksum for {name}")
+            shutil.copyfile(src, repository / archive_name)
+            dist["url"] = f"deployment-packages/{archive_name}"
+        elif url.scheme != "https" or url.username or url.password or not (dist.get("reference") or dist.get("shasum")):
+            raise ValueError(f"{name} requires a pinned HTTPS dist or a checksummed local archive")
+        elif stage_cached_dist(package, repository / archive_name):
+            dist["url"] = f"deployment-packages/{archive_name}"
+            dist["shasum"] = hashlib.sha1((repository / archive_name).read_bytes()).hexdigest()
+        package["dist"] = dist
         for key in ("source", "repositories", "scripts", "require-dev", "autoload-dev"):
             package.pop(key, None)
         packages[name] = {package["version"]: package}
     write_json(repository / "packages.json", {"packages": packages})
     manifest = {
         "name": host["name"], "type": "project",
-        "repositories": [{"type": "composer", "url": "deployment-packages"}, {"packagist.org": False}],
+        "repositories": [
+            {"type": "path", "url": "workspace/*", "options": {"symlink": False, "versions": versions}},
+            {"type": "composer", "url": "deployment-packages"},
+            {"packagist.org": False},
+        ],
         "require": dict(sorted(requirements.items())), "autoload": host["autoload"],
         "minimum-stability": "dev", "prefer-stable": True,
         "config": {"preferred-install": "dist", "allow-plugins": host["config"]["allow-plugins"]},

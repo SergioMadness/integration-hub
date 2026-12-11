@@ -2,7 +2,7 @@
 
 ## Развёртывание в Docker
 
-Запускайте команды из `ihub.local` в рабочем дереве с соседними репозиториями Integration Hub. Нужны Docker Engine с Linux-контейнерами, Docker Compose с BuildKit и Python 3.11+. Сборка берёт исходники модулей из рабочего дерева, версии сторонних библиотек из lock-файлов. Для PayCloud сборщик проверяет контрольные суммы архивов в кеше Composer. На чистой машине можно передать `COMPOSER_AUTH` как секрет сборки или указать в `IHUB_DEPENDENCY_MIRRORS` каталог с Git-зеркалами в формате `vendor/package.git`.
+Запускайте команды из `ihub.local` в рабочем дереве с соседними репозиториями Integration Hub. Нужны Docker Engine с Linux-контейнерами, Docker Compose с BuildKit и Python 3.11+. При сборке Docker Composer устанавливает выбранные модули из рабочих копий этих репозиториев через `path`. В образ попадают и незакоммиченные изменения. Версии сторонних библиотек задают lock-файлы. Для PayCloud сборщик проверяет контрольные суммы архивов в кеше Composer. На чистой машине можно передать `COMPOSER_AUTH` как секрет сборки или указать в `IHUB_DEPENDENCY_MIRRORS` каталог с Git-зеркалами в формате `vendor/package.git`.
 
 ```shell
 python -m pip install -r scripts/requirements-deployment.txt
@@ -48,9 +48,9 @@ python ihub rollback
 
 ## Установка приложения
 
-Из корня этого приложения выполните `composer install --prefer-dist` на PHP 8.4+ с расширениями `curl`, `sockets` и `pdo_pgsql`, затем `npm ci` и `npm run build`. Для первоначальной настройки скопируйте `.env.example` в `.env`, задайте подключение к PostgreSQL, выполните `php artisan key:generate` и `php artisan migrate`. Для установки по SSH нужен доступ на чтение репозиториев `integration-hub-ai`, `integration-hub-code`, `integration-hub-connections`, `integration-hub-mcp`, `integration-hub-bitrix24` и `integration-hub-value-mapper` владельца `SergioMadness` на GitHub.
+Для установки нужны PHP 8.4+ с расширениями `curl`, `sockets` и `pdo_pgsql`, Git и доступ на чтение репозиториев модулей на GitHub. Их SSH-адреса указаны в `composer.json`. Из корня приложения выполните `composer install`, затем `npm ci` и `npm run build`. Для первоначальной настройки скопируйте `.env.example` в `.env`, задайте подключение к PostgreSQL, выполните `php artisan key:generate` и `php artisan migrate`.
 
-Каталог `packages/` содержит локальные сборки `integration-hub-amocrm`, `integration-hub-db`, `integration-hub-send-data`, `integration-hub-messenger` и `integration-hub-yandex-metrika`. Команда `composer workspace:refresh` пересобирает их из соседних каталогов (требуется Python 3.10+), получает обновления AI, Code, Connections и MCP из веток `develop` на GitHub и фиксирует версии в `composer.lock`. В релиз входят архивы, `packages/packages.json` и `composer.lock` из одной сборки.
+Команда `composer install` устанавливает модули по Git-коммитам из `composer.lock`. Чтобы обновить модули приложения до текущих версий в ветках `develop`, выполните `composer workspace:refresh` и закоммитьте обновлённый `composer.lock`. Пакет `professionalweb/integration-hub-messenger` хранится в репозитории `SergioMadness/integration-hub-telegram`.
 
 GitHub Actions проверяет установку из чистого checkout, сборку редактора и тесты на PostgreSQL 16 с Docker-песочницей. Для этого задайте секрет `IHUB_PACKAGES_TOKEN` с правом чтения содержимого используемых приватных репозиториев. Локально тот же тест одновременной доставки запускается командой `php artisan test tests/Integration/ConcurrentWebhookTest.php` на отдельной тестовой базе PostgreSQL.
 

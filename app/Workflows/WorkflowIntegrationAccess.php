@@ -4,8 +4,12 @@ namespace App\Workflows;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use professionalweb\IntegrationHub\Amocrm\AmocrmOperation;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
+use professionalweb\IntegrationHub\GoogleDocs\GoogleDocsOperation;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
+use professionalweb\IntegrationHub\Messenger\SlackOperation;
+use professionalweb\IntegrationHub\YandexMetrika\MetrikaOperation;
 
 class WorkflowIntegrationAccess
 {
@@ -26,10 +30,11 @@ class WorkflowIntegrationAccess
                 foreach ($nodes as $node) {
                     $type = $node['subsystem'];
                     $options = $node['_process_options'] ?? [];
-                    if (self::isPersonalConnection($type, $options)) {
+                    $kind = self::connectionKind($type, $options);
+                    if ($kind !== null) {
                         $connectionId = $options['connection_id'];
                         if (! isset($checked[$connectionId])) {
-                            $connection = ExternalConnection::forStep($connectionId, $flow->owner_id, $type === 'mcp-call-tool' ? 'mcp' : 'http');
+                            $connection = ExternalConnection::forStep($connectionId, $flow->owner_id, $kind);
                             $gate->authorize('contact-connection', $connection);
                             $checked[$connectionId] = true;
                         }
@@ -58,11 +63,37 @@ class WorkflowIntegrationAccess
 
     public static function allowsLiveDispatch(string $type, array $options): bool
     {
-        return in_array($type, self::LOCAL, true) || self::isPersonalConnection($type, $options);
+        return in_array($type, self::LOCAL, true)
+            || (filled($options['connection_id'] ?? null) && self::connectionKind($type, $options) !== null);
     }
 
-    private static function isPersonalConnection(string $type, array $options): bool
+    public static function connectionKind(string $type, array $options): ?string
     {
-        return filled($options['connection_id'] ?? null) && in_array($type, ['send-data', 'mcp-call-tool'], true);
+        if (enum_exists(GoogleDocsOperation::class) && GoogleDocsOperation::tryFrom($type) !== null) {
+            return 'google-docs';
+        }
+        if (self::isSlackOperation($type)) {
+            return 'slack';
+        }
+        if (enum_exists(AmocrmOperation::class) && AmocrmOperation::tryFrom($type) !== null) {
+            return 'amocrm';
+        }
+        if (enum_exists(MetrikaOperation::class) && MetrikaOperation::tryFrom($type) !== null) {
+            return 'yandex-metrika';
+        }
+
+        return match ($type) {
+            'mcp-call-tool' => 'mcp',
+            'send-data' => filled($options['connection_id'] ?? null) ? 'http' : null,
+            default => null,
+        };
+    }
+
+    public static function isSlackOperation(string $type): bool
+    {
+        // A detached messenger worker publishes its operations to the hub's deployment catalog.
+        return str_starts_with($type, 'slack-') && (config('deployment.enabled')
+            ? isset(config('deployment.operations')[$type])
+            : enum_exists(SlackOperation::class) && SlackOperation::tryFrom($type) !== null);
     }
 }

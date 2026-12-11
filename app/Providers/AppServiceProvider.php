@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use professionalweb\IntegrationHub\Connections\ConnectionNetwork;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
+use professionalweb\IntegrationHub\IntegrationHubAggregation\Models\db\Aggregation;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Dispatcher;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
 use professionalweb\IntegrationHub\ValueMapper\Models\ValueMap;
@@ -81,18 +82,20 @@ class AppServiceProvider extends ServiceProvider
             return Response::allow();
         });
         $this->app['events']->listen(SocialiteWasCalled::class, VKontakteExtendSocialite::class);
-        if (! class_exists(ValueMap::class)) {
-            return;
+        foreach ([ValueMap::class, Aggregation::class] as $model) {
+            if (! class_exists($model)) {
+                continue;
+            }
+            $model::addGlobalScope('workflowOwner', function (Builder $query): void {
+                if ($owner = Context::getHidden('workflow_owner')) {
+                    $query->where('owner_id', $owner);
+                }
+            });
+            $model::creating(function ($record): void {
+                if ($owner = Context::getHidden('workflow_owner')) {
+                    $record->owner_id = $owner;
+                }
+            });
         }
-        ValueMap::addGlobalScope('workflowOwner', function (Builder $query): void {
-            if ($owner = Context::getHidden('workflow_owner')) {
-                $query->where('owner_id', $owner);
-            }
-        });
-        ValueMap::creating(function (ValueMap $map): void {
-            if ($owner = Context::getHidden('workflow_owner')) {
-                $map->owner_id = $owner;
-            }
-        });
     }
 }

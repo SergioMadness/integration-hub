@@ -24,7 +24,7 @@ class ModuleRouting
         $owners = config('deployment.operations');
 
         return $owners[$operation] ?? match ($operation) {
-            'start', 'condition', 'transit' => config('deployment.hub'),
+            'start', 'condition', 'transit', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE => config('deployment.hub'),
             default => throw new DomainException("Операция «{$operation}» отключена в конфигурации установки."),
         };
     }

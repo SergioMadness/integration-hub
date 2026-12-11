@@ -96,12 +96,16 @@ class WorkflowGraph
 
     public function next(string $id, array $context): ?string
     {
-        $node = $this->nodes[$id];
+        return self::successor($this->nodes[$id], $context);
+    }
+
+    public static function successor(array $node, array $context): ?string
+    {
         $fallback = array_fill_keys($node['next'], true);
         foreach ($node['condition'] as $rule) {
             $target = $rule['result'][0];
             unset($fallback[$target]);
-            if ($this->matches($rule, Arr::get($context, $rule['field']))) {
+            if (self::matches($rule, Arr::get($context, $rule['field']))) {
                 return $target;
             }
         }
@@ -109,7 +113,7 @@ class WorkflowGraph
         return array_key_first($fallback);
     }
 
-    private function matches(array $rule, mixed $actual): bool
+    private static function matches(array $rule, mixed $actual): bool
     {
         $op = $rule['operation'];
         $empty = in_array($actual, [null, '', []], true) || ($actual instanceof \stdClass && (array) $actual === []);

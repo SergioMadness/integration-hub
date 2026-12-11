@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Workflows\ConveyorDeliveries;
+use App\Workflows\ConveyorModule;
 use App\Workflows\ModuleRouting;
 use DomainException;
 use Illuminate\Bus\Queueable;
@@ -10,7 +11,7 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Models\ProcessOptions;
-use professionalweb\IntegrationHub\IntegrationHubCommon\Jobs\EventToProcess;
+use professionalweb\IntegrationHub\IntegrationHubCommon\Jobs\EventToSupervisor;
 use Throwable;
 
 class RunConveyorStep implements ShouldBeEncrypted, ShouldQueue
@@ -40,7 +41,10 @@ class RunConveyorStep implements ShouldBeEncrypted, ShouldQueue
 
             return;
         }
-        (new EventToProcess($this->event, $this->options))->handle();
+        $error = app(ConveyorModule::class)->process($this->event, $this->options);
+        dispatch((new EventToSupervisor($this->event, $this->options->getId(), $error === null, $error))
+            ->onConnection(config('integration-hub.supervisor-connection'))
+            ->onQueue(config('integration-hub.supervisor-queue')));
     }
 
     public function failed(?Throwable $exception): void

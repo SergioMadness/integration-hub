@@ -23,7 +23,7 @@
                      x-show="selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || @js(isset($managedTemplate)) || !!selectedNode._process_options.connection_id)"
                      x-data="{
                     get title() { return key === 'map' ? (selectedNode.subsystem === 'mapper' ? 'Замена значений' : 'Значения по умолчанию') : opt.name ?? key },
-                    get inputType() { return opt.type === 'integer' ? 'number' : /token|hook|password/i.test(key) ? 'password' : 'text' }
+                    get inputType() { return opt.type === 'integer' ? 'number' : opt.type === 'password' || /token|hook|password/i.test(key) ? 'password' : 'text' }
                 }">
                     <label :for="'option-' + key" x-text="title"></label>
                     <template x-if="opt.type === 'connection'">
@@ -60,6 +60,30 @@
                             </details>
                         </div>
                     </template>
+                    <template x-if="['amocrm-pipeline','amocrm-stage'].includes(opt.type)">
+                        <div class="space-y-1" x-data="{ get cid() { return selectedNode._process_options.connection_id }, get choices() { return pipelineChoices(key) }, get saved() { return selectedNode._process_options[key] } }">
+                            <template x-if="choices.length">
+                                <select class="wf-input mt-1" :id="'option-' + key" @change="setOption(key, $event.target.value)">
+                                    <option value="" :selected="!saved">Из входных данных</option>
+                                    <template x-if="saved && !choices.some(item => String(item.id) === String(saved))">
+                                        <option :value="saved" selected x-text="'Сохранённый ID ' + saved"></option>
+                                    </template>
+                                    <template x-for="item in choices" :key="item.id">
+                                        <option :value="item.id" :selected="String(item.id) === String(saved)" x-text="item.name"></option>
+                                    </template>
+                                </select>
+                            </template>
+                            <template x-if="!choices.length">
+                                <input class="wf-input mt-1" type="number" min="1" :id="'option-' + key" placeholder="ID из amoCRM"
+                                       :value="saved ?? ''" @change="setOption(key, $event.target.value)">
+                            </template>
+                            <template x-if="key === 'pipeline_id' && cid">
+                                <button type="button" class="wf-secondary" @click="loadPipelines(cid)" :disabled="pipelinesLoading[cid]"
+                                    x-text="pipelinesLoading[cid] ? 'Загрузка…' : (pipelines[cid] ? 'Обновить воронки' : 'Загрузить воронки и этапы')"></button>
+                            </template>
+                            <p role="status" class="text-rose-700" x-show="key === 'pipeline_id'" x-text="pipelinesError[cid]"></p>
+                        </div>
+                    </template>
                     <template x-if="['list','array'].includes(opt.type)">
                         <div class="mt-1">
                             <p class="mb-1 break-words text-slate-500" x-text="Object.keys(selectedNode._process_options[key] ?? {}).join(', ')"></p>
@@ -91,11 +115,21 @@
                             <p class="mt-1 text-slate-500" :id="'help-' + key" x-text="opt.help"></p>
                         </div>
                     </template>
-                    <template x-if="opt.type === 'textarea'">
+                    <template x-if="key === 'message_template'">
+                        <div x-init="messageEditor($el, selectedNode._process_options[key] ?? '', () => messagePaths(), value => setOption(key, value))">
+                            <div class="wf-input mt-1 min-h-24 whitespace-pre-wrap break-words" contenteditable="plaintext-only"
+                                 role="textbox" aria-multiline="true" :aria-label="title" :id="'option-' + key"></div>
+                            <div popover="manual" class="fixed inset-auto m-0 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                                <select class="block max-w-full min-w-44 text-sm" aria-label="Параметры предыдущих шагов"></select>
+                            </div>
+                            <p class="mt-1 text-slate-500">Введите /, чтобы вставить параметр.</p>
+                        </div>
+                    </template>
+                    <template x-if="opt.type === 'textarea' && key !== 'message_template'">
                         <textarea class="wf-input mt-1" rows="7" :id="'option-' + key" :placeholder="opt.placeholder"
                                   :value="selectedNode._process_options[key] ?? ''" @input="setOption(key, $event.target.value)"></textarea>
                     </template>
-                    <template x-if="!['list','array','bool','boolean','select','code','textarea','connection','mcp-tool'].includes(opt.type)">
+                    <template x-if="!['list','array','bool','boolean','select','code','textarea','connection','mcp-tool','amocrm-pipeline','amocrm-stage'].includes(opt.type)">
                         <input class="wf-input mt-1" :id="'option-' + key" :type="inputType" :autocomplete="inputType === 'password' ? 'new-password' : 'off'"
                                :value="selectedNode._process_options[key] ?? ''" @input="setOption(key, $event.target.value)">
                     </template>

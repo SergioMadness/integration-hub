@@ -18,14 +18,14 @@ python ihub status
 
 После перезагрузки Windows запустите Docker Desktop. Если контейнеры уже работают, достаточно повторить `.\ihub.cmd windows-proxy`. Команда `.\ihub.cmd up` также поднимает прокси, а `.\ihub.cmd down` его останавливает. Для запросов из WSL используйте локальный порт сервиса `web` из вывода `.\ihub.cmd status`. Чтобы вернуть стандартную публикацию порта Docker, выполните `.\ihub.cmd windows-proxy --disable`.
 
-В `deployment.yaml` значение `modules: all` включает все бизнес-модули. Можно указать список, например `[default-values, telegram]`. Ядро, хранилище, входной API и зависимости выбранных модулей подключаются автоматически. Пакет `integration-hub-interface` относится к другому веб-интерфейсу. Эту установку обслуживает редактор из `ihub.local`.
+В `deployment.yaml` значение `modules: all` включает все бизнес-модули. Можно указать список, например `[default-values, messenger]`. Ядро, хранилище, входной API и зависимости выбранных модулей подключаются автоматически. Пакет `integration-hub-interface` относится к другому веб-интерфейсу. Эту установку обслуживает редактор из `ihub.local`.
 
 ```yaml
 modules: all
 default_application: hub
 services:
   integrations:
-    modules: [telegram, default-values]
+    modules: [messenger, default-values]
 ```
 
 Чтобы перенести Telegram с сохранением базы, примените готовый пример из того же проекта. Команда `plan` покажет, какие операции сменят исполнителя.
@@ -50,7 +50,7 @@ python ihub rollback
 
 Из корня этого приложения выполните `composer install --prefer-dist` на PHP 8.4+ с расширениями `curl`, `sockets` и `pdo_pgsql`, затем `npm ci` и `npm run build`. Для первоначальной настройки скопируйте `.env.example` в `.env`, задайте подключение к PostgreSQL, выполните `php artisan key:generate` и `php artisan migrate`. Для установки по SSH нужен доступ на чтение репозиториев `integration-hub-ai`, `integration-hub-code`, `integration-hub-connections`, `integration-hub-mcp`, `integration-hub-bitrix24` и `integration-hub-value-mapper` владельца `SergioMadness` на GitHub.
 
-Каталог `packages/` содержит локальные сборки `integration-hub-db`, `integration-hub-send-data` и `integration-hub-telegram`. Команда `composer workspace:refresh` пересобирает их из соседних каталогов (требуется Python 3.10+), получает обновления AI, Code, Connections и MCP из веток `develop` на GitHub и фиксирует версии в `composer.lock`. В релиз входят три архива, `packages/packages.json` и `composer.lock` из одной сборки.
+Каталог `packages/` содержит локальные сборки `integration-hub-amocrm`, `integration-hub-db`, `integration-hub-send-data`, `integration-hub-messenger` и `integration-hub-yandex-metrika`. Команда `composer workspace:refresh` пересобирает их из соседних каталогов (требуется Python 3.10+), получает обновления AI, Code, Connections и MCP из веток `develop` на GitHub и фиксирует версии в `composer.lock`. В релиз входят архивы, `packages/packages.json` и `composer.lock` из одной сборки.
 
 GitHub Actions проверяет установку из чистого checkout, сборку редактора и тесты на PostgreSQL 16 с Docker-песочницей. Для этого задайте секрет `IHUB_PACKAGES_TOKEN` с правом чтения содержимого используемых приватных репозиториев. Локально тот же тест одновременной доставки запускается командой `php artisan test tests/Integration/ConcurrentWebhookTest.php` на отдельной тестовой базе PostgreSQL.
 

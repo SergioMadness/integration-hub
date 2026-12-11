@@ -62,6 +62,8 @@ Route::middleware('auth')->group(function () {
     });
     Route::post('api/connections/{connection}/tools', [ConnectionController::class, 'tools'])
         ->whereUuid('connection')->name('api.connections.tools');
+    Route::get('api/connections/{connection}/pipelines', [ConnectionController::class, 'pipelines'])
+        ->whereUuid('connection')->middleware('throttle:60,1')->name('api.connections.pipelines');
     Route::post('flows/preview', [WorkflowRunController::class, 'preview'])->name('flows.preview');
     Route::post('flows/{id}/run', [WorkflowRunController::class, 'store'])->whereUuid('id')->name('flows.run');
     Route::match(['post', 'delete'], 'flows/{id}/webhook-token', [WorkflowRunController::class, 'token'])->whereUuid('id')->name('flows.webhook-token');

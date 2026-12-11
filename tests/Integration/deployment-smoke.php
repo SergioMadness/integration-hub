@@ -13,7 +13,7 @@ use professionalweb\IntegrationHub\IntegrationHubBuffer\Interfaces\CanStartCheck
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request as ConveyorRequest;
 use professionalweb\IntegrationHub\IntegrationHubDB\Repositories\FlowRepository;
-use professionalweb\IntegrationHub\Telegram\Http\Controllers\TelegramController;
+use professionalweb\IntegrationHub\Messenger\Http\Controllers\TelegramController;
 use Psr\Http\Message\ResponseInterface;
 
 require getcwd().'/vendor/autoload.php';

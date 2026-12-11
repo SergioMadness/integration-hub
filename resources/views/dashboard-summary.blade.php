@@ -20,12 +20,12 @@
             </div>
         </section>
     @else
-        <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            @foreach(['active' => 'Выполняются сейчас', 'started' => 'Запущено сегодня', 'failed' => 'С ошибкой сегодня', 'total' => 'Запусков за всё время'] as $key => $label)
+        <dl class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            @foreach(['active' => 'Выполняются сейчас', 'started' => 'Запущено сегодня', 'failed' => 'С ошибкой сегодня', 'total' => 'Запусков за всё время', 'failed_total' => 'С ошибкой за всё время'] as $key => $label)
                 <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                     <dt class="text-sm text-slate-600">{{ $label }}</dt>
                     <dd @class(['mt-2 text-3xl leading-none font-semibold tabular-nums sm:text-4xl',
-                        'text-rose-700' => $key === 'failed' && $totals->failed > 0,
+                        'text-rose-700' => in_array($key, ['failed', 'failed_total']) && $totals->$key > 0,
                         'text-indigo-700' => $key === 'active' && $totals->active > 0])>{{ number_format($totals->$key, 0, ',', ' ') }}</dd>
                 </div>
             @endforeach
@@ -76,9 +76,9 @@
                 <a href="{{ route('flows.index') }}" class="text-sm font-medium text-indigo-700 hover:underline">Все процессы →</a>
             </div>
             <div data-scroll-region="flows" class="overflow-x-auto">
-                <table class="w-full min-w-[34rem] text-left text-sm">
+                <table class="w-full min-w-[42rem] text-left text-sm">
                     <thead class="border-y border-slate-200 bg-slate-50 text-xs text-slate-600">
-                        <tr><th scope="col" class="px-5 py-2.5">Процесс</th><th scope="col" class="px-3 py-2.5">Состояние</th><th scope="col" class="px-3 py-2.5">Запусков сегодня</th><th scope="col" class="px-5 py-2.5">Последний запуск</th></tr>
+                        <tr><th scope="col" class="px-5 py-2.5">Процесс</th><th scope="col" class="px-3 py-2.5">Состояние</th><th scope="col" class="px-3 py-2.5">Запусков сегодня</th><th scope="col" class="px-3 py-2.5">Ошибок за всё время</th><th scope="col" class="px-5 py-2.5">Последний запуск</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($flows as $flow)
@@ -86,6 +86,7 @@
                                 <th scope="row" class="px-5 py-3 font-semibold"><a href="{{ route('flows.edit', $flow->id) }}" class="wrap-anywhere text-indigo-700 hover:underline">{{ $flow->name }}</a></th>
                                 <td class="px-3 py-3">{{ $flow->is_active ? 'Включён' : 'Выключен' }}</td>
                                 <td class="px-3 py-3 tabular-nums">{{ $flow->started_today }}</td>
+                                <td @class(['px-3 py-3 tabular-nums', 'text-rose-700' => $flow->failed_total > 0])>{{ number_format($flow->failed_total, 0, ',', ' ') }}</td>
                                 <td class="px-5 py-3">
                                     @if($flow->last_started_at)
                                         <span @class(['font-medium', 'text-rose-700' => $flow->last_status === 'failed', 'text-emerald-700' => $flow->last_status === 'success'])>{{ ['running' => 'Выполняется', 'failed' => 'Ошибка', 'success' => 'Завершён'][$flow->last_status] ?? $flow->last_status }}</span>

@@ -85,6 +85,7 @@ class WorkflowRunner
             $meter->finish($result['status']);
             DB::table('workflow_runs')->where('id', $meter->id)->update([
                 'status' => $result['status'], 'steps' => json_encode($route, JSON_THROW_ON_ERROR), 'updated_at' => now(),
+                'failed_node_id' => $result['status'] === 'failed' ? Arr::last($route)['id'] : null,
                 'delivery_output' => $delivery && $result['status'] === 'success' ? Crypt::encrypt($result['output']) : null,
             ]);
         });
@@ -111,7 +112,11 @@ class WorkflowRunner
                 $step['input'] = $payload;
                 $meter?->step();
                 $type = $node['subsystem'];
-                $config = new ProcessOptions(['subsystem_id' => $type, 'options' => $node['_process_options'] ?? []]);
+                $options = $node['_process_options'] ?? [];
+                if ($type === 'telegram-send') {
+                    $options = WorkflowModule::telegramOptions($options, $context);
+                }
+                $config = new ProcessOptions(['subsystem_id' => $type, 'options' => $options]);
                 $config->owner_id = Context::getHidden('workflow_owner');
                 if (in_array($type, ['start', 'condition'], true)) {
                     $output = $payload;
@@ -129,11 +134,7 @@ class WorkflowRunner
                 } elseif ($type === 'run-workflow') {
                     $child = $this->runChild($config->getOptions()['flow_id'], $payload);
                     $step['child_run_id'] = $child['run_id'];
-                    if ($child['status'] === 'failed') {
-                        $failed = Arr::last($child['steps']);
-                        throw new DomainException("Дочерний процесс остановился на шаге «{$failed['id']}». ".$failed['error']);
-                    }
-                    $output = $child['output'];
+                    $output = $this->completedChildOutput($child);
                 } else {
                     if (! $canCallIntegrations && ! WorkflowIntegrationAccess::allowsLiveDispatch($type, $config->getOptions())) {
                         throw new DomainException('Для выполнения этого блока требуется допуск оператора установки.');
@@ -161,6 +162,21 @@ class WorkflowRunner
         }
 
         return ['status' => 'success', 'steps' => $trace, 'output' => $output];
+    }
+
+    public function childOutput(string $flowId, array $payload): array
+    {
+        return $this->completedChildOutput($this->runChild($flowId, $payload));
+    }
+
+    private function completedChildOutput(array $child): array
+    {
+        if ($child['status'] === 'failed') {
+            $failed = Arr::last($child['steps']);
+            throw new DomainException("Дочерний процесс остановился на шаге «{$failed['id']}». ".$failed['error']);
+        }
+
+        return $child['output'];
     }
 
     private function runChild(string $flowId, array $payload): array

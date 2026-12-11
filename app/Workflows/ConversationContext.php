@@ -31,6 +31,12 @@ class ConversationContext
         if (! array_intersect([self::READ, self::SAVE], array_column($graph->nodes, 'subsystem'))) {
             return null;
         }
+
+        return self::forInput($flow, $input);
+    }
+
+    public static function forInput(Flow $flow, array $input): self
+    {
         $chat = $input['chat_id'] ?? data_get($input, 'message.chat.id') ?? data_get($input, 'callback_query.message.chat.id');
         $bot = array_key_exists('bot_id', $input) ? self::identifier($input['bot_id'], 'bot_id') : null;
         $key = [$flow->owner_id, $flow->id, $bot, self::identifier($chat, 'chat_id')];

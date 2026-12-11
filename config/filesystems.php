@@ -38,6 +38,12 @@ return [
             'report' => false,
         ],
 
+        'advCake' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/advcake'),
+            'throw' => true,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

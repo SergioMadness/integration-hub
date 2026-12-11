@@ -1,4 +1,5 @@
 import './fields.js';
+import {messageEditor} from './messageEditor.js';
 import {buildMapping, mappingRows, objectPaths, schemaFields} from './mapping.js';
 
 export function propertiesPanel() {
@@ -10,6 +11,7 @@ export function propertiesPanel() {
         webhookToken: '', hasToken: false, tokenBusy: false, tokenMessage: '', history: [], historyMessage: '',
         mappings: [], mappingSources: [], mappingError: '', nextRow: 0,
         toolCatalogs: {}, toolLoading: {}, toolErrors: {},
+        pipelines: {}, pipelinesLoading: {}, pipelinesError: {},
         connectionChoices: {}, connectionError: '',
         optionKey: null, optionTitle: '', optionError: '', lastPaths: {},
 
@@ -33,12 +35,45 @@ export function propertiesPanel() {
             return [...rules, ...this.selectedNode.next.filter(id => !rules.includes(id))];
         },
         setOption(key, value) {
+            const options = this.selectedNode._process_options;
+            if (this.subsystem(this.selectedNode.subsystem)?.options?.pipeline_id?.type === 'amocrm-pipeline'
+                && String(options[key] ?? '') !== String(value)) {
+                if (key === 'connection_id') {
+                    delete options.pipeline_id;
+                    delete options.status_id;
+                } else if (key === 'pipeline_id') {
+                    delete options.status_id;
+                }
+            }
             if (key === 'connection_id' && value !== this.selectedNode._process_options[key]
                 && this.selectedNode.subsystem === 'mcp-call-tool') {
                 delete this.selectedNode._process_options.tool;
             }
             this.selectedNode._process_options[key] = value;
             window.flowEditor.updateNode(this.selectedNode.id, {_process_options: JSON.parse(JSON.stringify(this.selectedNode._process_options))});
+        },
+        async loadPipelines(id) {
+            if (!id || this.pipelinesLoading[id]) { return; }
+            this.pipelinesLoading[id] = true;
+            this.pipelinesError[id] = '';
+            try {
+                const url = document.getElementById('workflow-form').dataset.pipelines.replace('CONNECTION_ID', encodeURIComponent(id));
+                const response = await fetch(url, {headers: {Accept: 'application/json'}});
+                const result = await response.json();
+                if (!response.ok) { throw new Error(result.message || 'Не удалось загрузить воронки.'); }
+                this.pipelines[id] = result;
+                if (!result.length) { this.pipelinesError[id] = 'В аккаунте нет доступных воронок.'; }
+            } catch (error) {
+                this.pipelinesError[id] = error.message;
+            } finally {
+                this.pipelinesLoading[id] = false;
+            }
+        },
+        pipelineChoices(key) {
+            const options = this.selectedNode._process_options;
+            const items = this.pipelines[options.connection_id] ?? [];
+            if (key === 'pipeline_id') { return items; }
+            return items.find(item => String(item.id) === String(options.pipeline_id))?.statuses ?? [];
         },
         async loadTools(id) {
             if (!id || this.toolLoading[id]) { return; }
@@ -116,6 +151,14 @@ export function propertiesPanel() {
                 } else { this.setOption(this.optionKey, value); }
                 this.$refs.optionDialog.close();
             } catch (error) { this.optionError = error.message; }
+        },
+        messageEditor,
+        messagePaths() {
+            const sources = window.flowEditor.ancestors(this.selectedNode.id);
+            sources.delete(this.selectedNode.id);
+            sources.add('original');
+            return [...sources].flatMap(source => this.sourcePaths(source).map(path => source + '.' + path))
+                .filter(path => /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*$/u.test(path));
         },
         mappingRows,
         isInputNode(id) { return window.flowEditor?.inputNode()?.id === id; },

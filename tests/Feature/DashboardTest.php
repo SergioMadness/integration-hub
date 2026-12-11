@@ -68,17 +68,18 @@ test('the dashboard counts distinct owner runs at local midnight and groups erro
     }
     $response = $this->actingAs($owner)->get(route('home', ['timezone' => 'Europe/Moscow']))->assertOk()
         ->assertSee('Узлы в работе')->assertSee('Последние ошибки')->assertSee('Случаев · 2')
+        ->assertSee('С ошибкой за всё время')->assertSee('Ошибок за всё время')
         ->assertSee(route('flows.edit', ['flow' => $flow->id, 'node' => 'send']))
         ->assertDontSee('Чужой процесс')->assertDontSee('Чужая ошибка')->assertDontSee('Удалённый процесс');
     $totals = $response->viewData('totals');
     expect((int) $totals->total)->toBe(5)->and((int) $totals->started)->toBe(2)
-        ->and((int) $totals->failed)->toBe(2)->and((int) $totals->active)->toBe(2);
+        ->and((int) $totals->failed)->toBe(2)->and((int) $totals->failed_total)->toBe(3)->and((int) $totals->active)->toBe(2);
     $errors = $response->viewData('recentErrors');
     expect($errors)->toHaveCount(2)->and($errors->first()['count'])->toBe(2)->and($errors->first()['name'])->toBe('Заказы');
     $node = $response->viewData('busyNodes')->sole();
     expect($node->node_id)->toBe('send')->and((int) $node->active)->toBe(2)->and($node->oldest)->toBe($yesterday);
     $row = $response->viewData('flows')->firstWhere('id', $flow->id);
-    expect($row->last_status)->toBe('running')->and((int) $row->started_today)->toBe(2);
+    expect($row->last_status)->toBe('running')->and((int) $row->started_today)->toBe(2)->and((int) $row->failed_total)->toBe(2);
 
     $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->get(route('home', ['timezone' => 'UTC']))
         ->assertOk()->assertSee('data-dashboard-content', false)->assertDontSee('<html', false)
@@ -89,5 +90,6 @@ test('a saved process without any runs has a usable dashboard and no active node
     $owner = User::factory()->create();
     dashboardFlow($owner, 'Новый процесс');
     $this->get(route('home'))->assertOk()->assertSee('Ещё не запускался')->assertSee('Запусков с ошибкой пока нет.')
-        ->assertSee('Сейчас ни один узел не выполняется.')->assertViewHas('totals', fn ($counts): bool => (int) $counts->total === 0);
+        ->assertSee('Сейчас ни один узел не выполняется.')
+        ->assertViewHas('totals', fn ($counts): bool => (int) $counts->total === 0 && (int) $counts->failed_total === 0);
 });

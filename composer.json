@@ -60,6 +60,8 @@
         "laravel/socialite": "^5.27",
         "laravel/tinker": "^3.0",
         "professionalweb/integration-hub-ai": "dev-develop",
+        "professionalweb/integration-hub-amocrm": "dev-develop",
+        "professionalweb/integration-hub-google-docs": "dev-develop",
         "professionalweb/integration-hub-code": "dev-develop",
         "professionalweb/integration-hub-connections": "dev-develop",
         "professionalweb/integration-hub-mcp": "dev-develop",
@@ -71,7 +73,8 @@
         "professionalweb/integration-hub-supervisor": "dev-develop",
         "professionalweb/integration-hub-value-mapper": "dev-develop",
         "professionalweb/integration-hub-bitrix24": "dev-develop",
-        "professionalweb/integration-hub-telegram": "dev-develop",
+        "professionalweb/integration-hub-messenger": "dev-develop",
+        "professionalweb/integration-hub-yandex-metrika": "dev-develop",
         "socialiteproviders/vkontakte": "^5.1"
     },
     "require-dev": {
@@ -100,8 +103,8 @@
     "scripts": {
         "workspace:refresh": [
             "python scripts/package-workspace.py",
-            "@composer update professionalweb/integration-hub-ai professionalweb/integration-hub-code professionalweb/integration-hub-connections professionalweb/integration-hub-db professionalweb/integration-hub-mcp professionalweb/integration-hub-send-data professionalweb/integration-hub-telegram --minimal-changes --no-scripts",
-            "@php artisan package:discover --ansi"
+            "@composer update professionalweb/integration-hub-ai professionalweb/integration-hub-amocrm professionalweb/integration-hub-code professionalweb/integration-hub-connections professionalweb/integration-hub-db professionalweb/integration-hub-google-docs professionalweb/integration-hub-mcp professionalweb/integration-hub-send-data professionalweb/integration-hub-messenger professionalweb/integration-hub-yandex-metrika --minimal-changes --no-scripts",
+            "@composer run-script post-autoload-dump"
         ],
         "setup": [
             "composer install",

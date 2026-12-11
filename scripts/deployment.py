@@ -63,6 +63,7 @@ def name(value, label):
 def module_list(value):
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError("modules must be a list of module names or top-level 'all'")
+    value = ["messenger" if module in ("telegram", "messager") else module for module in value]
     if len(value) != len(set(value)):
         raise ValueError("Duplicate module in list")
     for module in value:

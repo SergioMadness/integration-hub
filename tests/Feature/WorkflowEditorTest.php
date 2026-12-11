@@ -17,7 +17,7 @@ test('the editor catalog identifies the owning module for each operation', funct
     expect($catalog->every(fn (array $operation): bool => filled($operation['module']['id']) && filled($operation['module']['name'])))->toBeTrue()
         ->and($catalog['start']['module'])->toBe($catalog['condition']['module'])
         ->and($catalog['bitrix-get-lead']['module'])->toBe(['id' => 'bitrix24', 'name' => 'Битрикс24'])
-        ->and($catalog['telegram-send']['module']['name'])->toBe('Telegram')
+        ->and($catalog['telegram-send']['module'])->toBe(['id' => 'messenger', 'name' => 'Мессенджеры'])
         ->and($catalog['get-value-map']['module'])->toBe($catalog['pair-exists']['module'])
         ->and($catalog['value-mapper']['module'])->toBe($catalog['get-value-map']['module'])
         ->and($catalog['mapper']['module'])->not->toBe($catalog['value-mapper']['module']);
@@ -165,7 +165,7 @@ test('the saved Telegram HTML template escapes mapped order fields and keeps its
             'id' => 'notify', 'subsystem' => 'telegram-send', '_mapping' => ['ready' => 'params.text'],
             '_process_options' => [
                 'method' => 'sendMessage', 'chat_id' => '12345',
-                'message_template' => "<b>{{ номер }}</b>\n{{поручение.куда}} · {{сумма}} · {{примечание}}",
+                'message_template' => "<b>{{ номер }}</b>\n{{@ready.поручение.куда}} · {{@original.сумма}} · {{примечание}}",
             ],
         ],
     ];

@@ -25,6 +25,7 @@ class DashboardController extends Controller
         $latest = (clone $perFlow)->latest('created_at')->orderByDesc('id')->limit(1);
         $flows = Flow::where('owner_id', $owner)->select(['id', 'name', 'is_active'])
             ->selectSub((clone $perFlow)->where('created_at', '>=', $from)->where('created_at', '<', $until)->selectRaw('COUNT(*)'), 'started_today')
+            ->selectSub((clone $perFlow)->where('status', 'failed')->selectRaw('COUNT(*)'), 'failed_total')
             ->selectSub((clone $latest)->select('created_at'), 'last_started_at')
             ->selectSub($latest->select('status'), 'last_status')
             ->withCasts(['last_started_at' => 'datetime'])
@@ -38,6 +39,7 @@ class DashboardController extends Controller
                 ->selectRaw("COUNT(CASE WHEN r.status = 'running' THEN 1 END) AS active")
                 ->selectRaw('COUNT(CASE WHEN r.created_at >= ? AND r.created_at < ? THEN 1 END) AS started', [$from, $until])
                 ->selectRaw("COUNT(CASE WHEN r.status = 'failed' AND r.updated_at >= ? AND r.updated_at < ? THEN 1 END) AS failed", [$from, $until])
+                ->selectRaw("COUNT(CASE WHEN r.status = 'failed' THEN 1 END) AS failed_total")
                 ->first();
 
             $failures = (clone $runs)->where('r.status', 'failed')->latest('r.updated_at')->orderByDesc('r.id')

@@ -87,6 +87,9 @@ class WorkflowRunController extends Controller
             ->selectRaw('COUNT(CASE WHEN visits.started_at >= ? AND visits.started_at < ? THEN 1 END) AS today', [$from, $until])
             ->selectRaw('COUNT(*) AS total')
             ->get()->keyBy('node_id');
+        $failures = DB::table('workflow_runs')->where('flow_id', $flow->id)->where('status', 'failed')
+            ->whereNotNull('failed_node_id')->groupBy('failed_node_id')
+            ->select('failed_node_id')->selectRaw('COUNT(*) AS errors')->pluck('errors', 'failed_node_id');
 
         $nodes = [];
         $visible = $flow->draft_definition !== null ? $publications->editing($flow)['nodes'] : ($flow->data ?? []);
@@ -96,6 +99,7 @@ class WorkflowRunController extends Controller
                 'active' => (int) ($count->active ?? 0),
                 'today' => (int) ($count->today ?? 0),
                 'total' => (int) ($count->total ?? 0),
+                'errors' => (int) $failures->get($nodeId, 0),
             ];
         }
 

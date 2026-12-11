@@ -1,5 +1,38 @@
 {
   "packages": {
+    "professionalweb/integration-hub-amocrm": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-amocrm",
+        "description": "amoCRM leads, contacts, tasks, notes and Salesbot operations for Integration Hub workflows",
+        "license": "MIT",
+        "type": "library",
+        "require": {
+          "php": ">=8.4",
+          "laravel/framework": "^13.0",
+          "professionalweb/integration-hub-common": "dev-develop",
+          "professionalweb/integration-hub-connections": "dev-develop"
+        },
+        "autoload": {
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\Amocrm\\": "src/"
+          }
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\Amocrm\\Providers\\AmocrmProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-amocrm.zip",
+          "reference": "cb969961a9297c5241db68592649c1f9303abc7ea5fd914ce63bc54ea350b62c",
+          "shasum": "04a1ce6256504a09cc59ae45fca8875aa84efbe1"
+        }
+      }
+    },
     "professionalweb/integration-hub-db": {
       "dev-develop": {
         "name": "professionalweb/integration-hub-db",
@@ -19,6 +52,7 @@
         "require": {
           "php": ">=8.4",
           "laravel/framework": "^13.0",
+          "professionalweb/integration-hub-common": "dev-develop",
           "ramsey/uuid": "^4.0"
         },
         "require-dev": {},
@@ -46,6 +80,39 @@
           "url": "packages/integration-hub-db.zip",
           "reference": "250c9d6531aad60fb7b3d3fd9cc84f80bf1d749bd61d01e74b7205e3467f16ca",
           "shasum": "be19025e2588f111e61849caff9d64ba37ad458f"
+        }
+      }
+    },
+    "professionalweb/integration-hub-google-docs": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-google-docs",
+        "description": "Google Docs editing and Google Drive document operations for Integration Hub workflows",
+        "license": "MIT",
+        "type": "library",
+        "require": {
+          "php": ">=8.4",
+          "laravel/framework": "^13.0",
+          "professionalweb/integration-hub-common": "dev-develop",
+          "professionalweb/integration-hub-connections": "dev-develop"
+        },
+        "autoload": {
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\GoogleDocs\\": "src/"
+          }
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\GoogleDocs\\Providers\\GoogleDocsProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-google-docs.zip",
+          "reference": "ee68bb364a8cec1cabe9fa5c5fa9d1d146d8a2b52e9dd429659889a7432fbcec",
+          "shasum": "d4d27b4897ddd281f248d033ea1728073ffebde1"
         }
       }
     },
@@ -95,15 +162,16 @@
         }
       }
     },
-    "professionalweb/integration-hub-telegram": {
+    "professionalweb/integration-hub-messenger": {
       "dev-develop": {
-        "name": "professionalweb/integration-hub-telegram",
-        "description": "Telegram Bot integration for integration hub",
+        "name": "professionalweb/integration-hub-messenger",
+        "description": "Slack and Telegram messaging operations for Integration Hub",
         "keywords": [
           "laravel",
           "integration",
           "hub",
-          "telegram"
+          "telegram",
+          "slack"
         ],
         "license": "MIT",
         "type": "library",
@@ -112,13 +180,14 @@
         "require": {
           "php": ">=8.4",
           "laravel/framework": "^13.0",
-          "professionalweb/integration-hub-common": "dev-develop"
+          "professionalweb/integration-hub-common": "dev-develop",
+          "professionalweb/integration-hub-connections": "dev-develop"
         },
         "require-dev": {},
         "autoload": {
           "classmap": [],
           "psr-4": {
-            "professionalweb\\IntegrationHub\\Telegram\\": "src/"
+            "professionalweb\\IntegrationHub\\Messenger\\": "src/"
           }
         },
         "autoload-dev": {
@@ -127,16 +196,49 @@
         "extra": {
           "laravel": {
             "providers": [
-              "professionalweb\\IntegrationHub\\Telegram\\Providers\\TelegramProvider"
+              "professionalweb\\IntegrationHub\\Messenger\\Providers\\MessengerProvider"
             ]
           }
         },
         "version": "dev-develop",
         "dist": {
           "type": "zip",
-          "url": "packages/integration-hub-telegram.zip",
-          "reference": "d27d306923d43c0758bfadfa52d38152f509883cd8c0cb34d9edabc00e9b5627",
-          "shasum": "6cff9d7c0604674d50cbe18e425af58d2e3b0190"
+          "url": "packages/integration-hub-messenger.zip",
+          "reference": "d4fc6160780bd90b840fd1c3efca66ae6bde15490d474a806b8f76b1d227408b",
+          "shasum": "ed2ff73292f0498df4fad18613e0223fc9a6457c"
+        }
+      }
+    },
+    "professionalweb/integration-hub-yandex-metrika": {
+      "dev-develop": {
+        "name": "professionalweb/integration-hub-yandex-metrika",
+        "description": "Yandex Metrika reports and offline conversions for Integration Hub workflows",
+        "license": "MIT",
+        "type": "library",
+        "require": {
+          "php": ">=8.4",
+          "laravel/framework": "^13.0",
+          "professionalweb/integration-hub-common": "dev-develop",
+          "professionalweb/integration-hub-connections": "dev-develop"
+        },
+        "autoload": {
+          "psr-4": {
+            "professionalweb\\IntegrationHub\\YandexMetrika\\": "src/"
+          }
+        },
+        "extra": {
+          "laravel": {
+            "providers": [
+              "professionalweb\\IntegrationHub\\YandexMetrika\\Providers\\MetrikaProvider"
+            ]
+          }
+        },
+        "version": "dev-develop",
+        "dist": {
+          "type": "zip",
+          "url": "packages/integration-hub-yandex-metrika.zip",
+          "reference": "b64133c0f456ff297aab23a71ac13a5abc0c1a0d832316443b89792d45cbbd89",
+          "shasum": "a66641d73a28bd1746abbd4f7218dfcfd2cf5a9e"
         }
       }
     }

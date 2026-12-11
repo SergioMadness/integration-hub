@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Workflows\WorkflowIntegrationAccess;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -10,8 +11,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use professionalweb\IntegrationHub\Amocrm\Services\AmocrmClient;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
+use professionalweb\IntegrationHub\GoogleDocs\Services\GoogleApi;
 use professionalweb\IntegrationHub\Mcp\McpTools;
+use professionalweb\IntegrationHub\YandexMetrika\Services\MetrikaClient;
 
 class ConnectionController extends Controller
 {
@@ -71,11 +75,53 @@ class ConnectionController extends Controller
         return ExternalConnection::where('owner_id', $request->user()->uuid)->findOrFail($id);
     }
 
+    public function pipelines(Request $request, string $connection): JsonResponse
+    {
+        abort_unless(class_exists(AmocrmClient::class), 404);
+        $record = $this->owned($request, $connection);
+        abort_unless($record->kind === 'amocrm', 404);
+        Gate::authorize('contact-connection', $record);
+        try {
+            return response()->json((new AmocrmClient($record))->pipelines())->header('Cache-Control', 'no-store');
+        } catch (DomainException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 502);
+        }
+    }
+
     private function save(Request $request, ExternalConnection $connection): RedirectResponse
     {
+        if ($request->input('kind') === 'google-docs') {
+            if (! class_exists(GoogleApi::class)) {
+                throw ValidationException::withMessages(['kind' => 'Модуль Google Документов недоступен.']);
+            }
+            $request->validate(['auth_mode' => ['required', 'in:bearer,oauth2']]);
+            $request->merge(['endpoint' => GoogleApi::DOCS]);
+            if ($request->input('auth_mode') === 'oauth2') {
+                $prefix = 'https://www.googleapis.com/auth/';
+                $request->validate(['google_scope' => ['sometimes', 'in:drive.file,drive.readonly,drive']]);
+                $request->merge([
+                    'authorize_url' => 'https://accounts.google.com/o/oauth2/v2/auth?access_type=offline&prompt=consent',
+                    'token_url' => 'https://oauth2.googleapis.com/token',
+                    'client_auth' => 'client_secret_post',
+                    'scope' => $prefix.$request->input('google_scope', 'drive.file'),
+                ]);
+            }
+        }
+        if ($request->input('kind') === 'yandex-metrika') {
+            if (! class_exists(MetrikaClient::class)) {
+                throw ValidationException::withMessages(['kind' => 'Модуль Яндекс.Метрики недоступен.']);
+            }
+            $request->merge(['endpoint' => MetrikaClient::ENDPOINT]);
+        }
+        if ($request->input('kind') === 'slack') {
+            if (! WorkflowIntegrationAccess::isSlackOperation('slack-send-message')) {
+                throw ValidationException::withMessages(['kind' => 'Модуль Slack недоступен.']);
+            }
+            $request->merge(['endpoint' => 'https://slack.com/api']);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'kind' => ['required', 'in:http,mcp'],
+            'kind' => ['required', 'in:http,mcp,amocrm,yandex-metrika,slack,google-docs'],
             'endpoint' => ['required', 'string', 'max:2048', 'url:http,https'],
             'auth_mode' => ['required', 'in:none,bearer,oauth2'],
             'password' => ['nullable', 'string', 'max:8192', 'regex:/^[\x21-\x7e]+$/D'],
@@ -86,6 +132,20 @@ class ConnectionController extends Controller
             'client_secret' => ['exclude_unless:auth_mode,oauth2', 'nullable', 'string', 'max:8192'],
             'scope' => ['exclude_unless:auth_mode,oauth2', 'nullable', 'string', 'max:2048'],
         ]);
+        if ($data['kind'] === 'yandex-metrika' && $data['auth_mode'] !== 'bearer') {
+            throw ValidationException::withMessages(['auth_mode' => 'Для Яндекс.Метрики укажите OAuth-токен Яндекса.']);
+        }
+        if ($data['kind'] === 'slack' && $data['auth_mode'] !== 'bearer') {
+            throw ValidationException::withMessages(['auth_mode' => 'Для Slack укажите Bot User OAuth Token.']);
+        }
+        if ($data['kind'] === 'amocrm') {
+            if (! preg_match('~^https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.amocrm\.ru/?$~iD', $data['endpoint'])) {
+                throw ValidationException::withMessages(['endpoint' => 'Укажите адрес аккаунта в формате https://account.amocrm.ru.']);
+            }
+            if ($data['auth_mode'] !== 'bearer') {
+                throw ValidationException::withMessages(['auth_mode' => 'Для amoCRM выберите долгосрочный Bearer-токен интеграции.']);
+            }
+        }
         $parts = parse_url($data['endpoint']);
         if (! $parts || empty($parts['host']) || isset($parts['user']) || isset($parts['fragment'])
             || ($data['kind'] === 'http' && isset($parts['query'])) || str_contains($data['endpoint'], '\\')) {
@@ -115,7 +175,9 @@ class ConnectionController extends Controller
         } elseif (isset($data['password'])) {
             $connection->token = $data['password'];
         } elseif ($connection->token === null || $connection->endpoint !== $data['endpoint']) {
-            throw ValidationException::withMessages(['password' => 'Введите Bearer-токен для указанного адреса.']);
+            throw ValidationException::withMessages(['password' => $data['kind'] === 'yandex-metrika'
+                ? 'Введите OAuth-токен Яндекса.'
+                : 'Введите Bearer-токен для указанного адреса.']);
         }
         $connection->oauth_settings = null;
         $connection->oauth_tokens = null;

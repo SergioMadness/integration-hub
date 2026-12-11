@@ -5,6 +5,7 @@
     <form id="workflow-form" method="POST" autocomplete="off" action="{{ isset($managedTemplate) ? route('templates.update', $managedTemplate) : (isset($flow) ? route('flows.update', $flow->id) : route('flows.store')) }}"
           data-catalog="{{ isset($managedTemplate) ? route('templates.catalog') : route('api.subsystems.index', ['current_flow' => $flow->id ?? null]) }}" data-preview="{{ route('flows.preview') }}"
           data-tools="{{ route('api.connections.tools', ['connection' => 'CONNECTION_ID']) }}"
+          data-pipelines="{{ route('api.connections.pipelines', ['connection' => 'CONNECTION_ID']) }}"
           @isset($flow) data-node-statistics="{{ route('flows.node-statistics', $flow->id) }}" @endisset
           data-has-token="{{ isset($flow) && $flow->webhook_token_hash ? 1 : 0 }}"
           data-run="{{ isset($flow) && $flow->is_active ? route('flows.run', $flow->id) : '' }}" class="flex min-h-0 flex-1 flex-col">

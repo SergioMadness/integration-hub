@@ -1,5 +1,7 @@
 <?php
 
+use App\Workflows\WorkflowDefinitions;
+use App\Workflows\WorkflowModule;
 use CBS\IntegrationHub\IntegrationHubLMS\Services\LMSService;
 use cbs\IntegrationHub\Paycloud\Services\PaycloudSubsystem;
 use Composer\Autoload\ClassLoader;
@@ -7,6 +9,8 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request as EventData;
+use professionalweb\IntegrationHub\Sendsay\Providers\SendsayProvider;
+use professionalweb\IntegrationHub\Sendsay\SendsayOperation;
 use professionalweb\IntegrationHub\Sendsay\Services\SendDataSubsystem;
 use professionalweb\payment\drivers\paycloud\PaycloudProtocol;
 use Symfony\Component\Process\Process;
@@ -89,6 +93,162 @@ test('SendSay forwards questionnaire fields to member.set and follows its region
         ->toThrow(DomainException::class, 'Form unavailable, Check settings');
     expect(fn () => $subsystem->process(new EventData(['body' => $data])))
         ->toThrow(DomainException::class, 'error.auth');
+});
+
+describe('Sendsay automation', function () {
+    beforeEach(function () {
+        if (! enum_exists(SendsayOperation::class)) {
+            $this->markTestSkipped('The Sendsay module checkout or installation is required.');
+        }
+        Http::preventStrayRequests();
+        app()->register(SendsayProvider::class);
+        $this->settings = ['account' => 'test_account', 'apikey' => 'sample+/='];
+        $this->runStep = fn (string $operation, array $input, array $settings = []): array => app(WorkflowModule::class)->execute(
+            new ProcessOptions(['subsystem_id' => 'sendsay-'.$operation, 'options' => $settings + $this->settings]), $input);
+    });
+
+    test('registers every operation for the editor and deployment worker', function () {
+        $definitions = app(WorkflowDefinitions::class);
+        $catalog = $definitions->installedOperations();
+        $templates = $definitions->templateCatalog();
+        $deployment = json_decode(file_get_contents(base_path('scripts/deployment_catalog.json')), true, flags: JSON_THROW_ON_ERROR);
+        expect($deployment['sendsay']['operations'])->toBe(array_column(SendsayOperation::cases(), 'value'));
+        foreach ($deployment['sendsay']['operations'] as $id) {
+            expect($catalog[$id]['options']['apikey']['type'])->toBe('password')
+                ->and($catalog[$id]['available_fields'])->not->toBeEmpty()
+                ->and($catalog[$id]['out_fields'])->not->toBeEmpty()
+                ->and($templates[$id]['options'])->not->toHaveKey('apikey');
+        }
+    });
+
+    test('posts account JSON with the configured key and returns questionnaire results and warnings', function () {
+        Http::fakeSequence()->push('', 307, ['Location' => '/region/api/v100/json/test_account'])
+            ->push(['newbie' => 0, 'warnings' => [['id' => 'notice']]]);
+        $input = ['email' => 'user@example.test', 'anketaId' => 'base', 'fields' => ['city' => null],
+            'newbie_confirm' => 0, 'return_fresh_obj' => 1, 'account' => 'ignored', 'apikey' => 'ignored', 'action' => 'ignored'];
+        $result = ($this->runStep)('send-data', $input);
+        expect($result['fields'])->toBe(['city' => null])
+            ->and($result['sendsay'])->toBe(['newbie' => 0, 'warnings' => [['id' => 'notice']]]);
+        Http::assertSentCount(2);
+        foreach (Http::recorded() as $i => [$request]) {
+            expect($request->method())->toBe('POST')
+                ->and($request->url())->toBe('https://api.sendsay.ru/'.($i === 0 ? 'general' : 'region').'/api/v100/json/test_account')
+                ->and($request->hasHeader('Content-Type', 'application/json'))->toBeTrue()
+                ->and($request->hasHeader('Authorization', 'sendsay apikey=sample%2B%2F%3D'))->toBeTrue()
+                ->and(json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR))->toEqual(['action' => 'member.set', 'email' => $input['email'], 'return_fresh_obj' => 1,
+                    'newbie.confirm' => 0, 'obj' => ['base' => ['city' => null]]]);
+        }
+    });
+
+    test('builds the documented request for each workflow action', function (string $op, array $input, array $expected, array $reply, array $output) {
+        Http::fakeSequence()->push($reply);
+        $result = ($this->runStep)($op, $input);
+        expect($result)->toMatchArray($output);
+        Http::assertSentCount(1);
+        expect(json_decode(Http::recorded()[0][0]->body(), true, flags: JSON_THROW_ON_ERROR))->toEqual($expected);
+    })->with([
+        'data keys' => ['send-data', ['email' => '42', 'addr_type' => 'id', 'datakey' => [['count', 'set', 0]]],
+            ['action' => 'member.set', 'email' => '42', 'addr_type' => 'id', 'datakey' => [['count', 'set', 0]]],
+            ['newbie' => '1'], ['sendsay' => ['newbie' => '1']]],
+        'read a single key' => ['get-member', ['email' => 'x@y.test', 'datakey' => 'base.city'],
+            ['action' => 'member.get', 'email' => 'x@y.test', 'datakey' => 'base.city'], ['datakey' => null], ['datakey' => null]],
+        'absent member' => ['member-exists', ['email' => 'A@B.TEST'], ['action' => 'member.exists', 'email' => 'A@B.TEST'],
+            ['list' => ['a@b.test' => '0']], ['exists' => false]],
+        'invalid identifier' => ['member-exists', ['email' => '?'], ['action' => 'member.exists', 'email' => '?'],
+            ['list' => ['?' => null]], ['exists' => null]],
+        'join a list' => ['add-to-group', ['email' => 'x@y.test', 'group' => 'p12'],
+            ['action' => 'member.set', 'email' => 'x@y.test', 'obj' => ['-group' => ['p12' => 1]]], ['newbie' => 1], ['newbie' => 1]],
+        'leave a list' => ['remove-from-group', ['email' => 'x@y.test', 'group' => 'p12'],
+            ['action' => 'member.set', 'email' => 'x@y.test', 'obj' => ['-group' => ['p12' => 0]], 'if_exists' => 'must'],
+            ['newbie' => 0], ['newbie' => 0]],
+        'import' => ['import-members', ['users_url' => 'rfs://upload/contacts.csv', 'request_id' => 'import-1', 'sequence_event' => 0],
+            ['action' => 'member.import', 'users.url' => 'rfs://upload/contacts.csv', 'request.id' => 'import-1', 'sequence.event' => 0],
+            ['track.id' => 23], ['track_id' => 23]],
+        'personal letter' => ['send-issue', ['email' => 'x@y.test', 'group' => 'personal', 'draft_id' => 12, 'extra' => ['name' => 'Анна']],
+            ['action' => 'issue.send', 'group' => 'personal', 'sendwhen' => 'now', 'email' => 'x@y.test', 'letter' => ['draft.id' => 12],
+                'extra' => ['name' => 'Анна']], ['track.id' => 31], ['track_id' => 31]],
+        'personal letter with recipient data' => ['send-issue', ['group' => 'personal', 'users_list' => [['member' => ['email' => 'x@y.test']]],
+            'letter' => ['draft.id' => 12], 'customer_id' => 'c9'],
+            ['action' => 'issue.send', 'group' => 'personal', 'sendwhen' => 'now', 'letter' => ['draft.id' => 12],
+                'users.list' => [['member' => ['email' => 'x@y.test']]], 'customer.id' => 'c9'], ['track.id' => 32], ['track_id' => 32]],
+        'express campaign' => ['send-issue', ['group' => 'masssending', 'users_url' => 'rfs://upload/offer.csv', 'draft_id' => 'offer'],
+            ['action' => 'issue.send', 'group' => 'masssending', 'sendwhen' => 'now', 'letter' => ['draft.id' => 'offer'],
+                'users.url' => 'rfs://upload/offer.csv'], ['track.id' => 33], ['track_id' => 33]],
+        'mapped sender and message' => ['send-issue', ['group' => 'personal', 'email' => 'x@y.test',
+            'letter' => ['from' => ['email' => 'info@shop.test'], 'subject' => 'Заказ', 'message' => ['text' => 'Готово']]],
+            ['action' => 'issue.send', 'group' => 'personal', 'sendwhen' => 'now', 'email' => 'x@y.test',
+                'letter' => ['from.email' => 'info@shop.test', 'subject' => 'Заказ', 'message' => ['text' => 'Готово']]],
+            ['track.id' => 35], ['track_id' => 35]],
+        'enter scenario' => ['start-sequence', ['sequence_id' => 8, 'email' => 'x@y.test'],
+            ['action' => 'sequence.member.start', 'id' => 8, 'email' => 'x@y.test'], ['duration' => 0.01], ['duration' => 0.01]],
+        'pause scenario' => ['pause-sequence', ['sequence_id' => 8, 'list' => ['a@b.test', 'c@d.test']],
+            ['action' => 'sequence.member.pause', 'id' => 8, 'list' => ['a@b.test', 'c@d.test']], ['track.id' => 41], ['track_id' => 41]],
+        'resume scenario' => ['resume-sequence', ['sequence_id' => 8, 'group' => 'p10'],
+            ['action' => 'sequence.member.resume', 'id' => 8, 'group' => 'p10'], ['track.id' => 42], ['track_id' => 42]],
+        'leave scenario' => ['stop-sequence', ['sequence_id' => 8, 'email' => 'a@b.test'],
+            ['action' => 'sequence.member.stop', 'id' => 8, 'email' => 'a@b.test'], ['duration' => 0.01], ['duration' => 0.01]],
+        'delivery statistics' => ['statistics', ['select' => ['deliv.status'], 'filter' => [['a' => 'deliv.issue.id', 'op' => '==', 'v' => 9]], 'first' => 10],
+            ['action' => 'stat.uni', 'select' => ['deliv.status'], 'filter' => [['a' => 'deliv.issue.id', 'op' => '==', 'v' => 9]], 'first' => 10],
+            ['list' => [['1']]], ['list' => [['1']]]],
+        'asynchronous report' => ['statistics', ['select' => ['count(click.member.email)'], 'result' => [['type' => 'save', 'format' => 'csv']]],
+            ['action' => 'stat.uni', 'select' => ['count(click.member.email)'], 'result' => [['type' => 'save', 'format' => 'csv']]],
+            ['track.id' => '99'], ['track_id' => '99']],
+    ]);
+
+    test('passes the tracker from a scheduled campaign to a status step', function () {
+        Http::fakeSequence()->push(['track.id' => '212'])->push(['obj' => ['id' => '212', 'status' => -2]]);
+        $accepted = ($this->runStep)('send-issue', ['request_id' => 'order-374', 'sendwhen' => '2027-01-01 09:00'],
+            ['group' => 'buyers', 'draft_id' => 'sale']);
+        $track = ($this->runStep)('get-track', $accepted);
+        expect(Http::recorded()[0][0]->data())->toEqual(['action' => 'issue.send', 'request.id' => 'order-374',
+            'group' => 'buyers', 'letter' => ['draft.id' => 'sale'], 'sendwhen' => '2027-01-01 09:00'])
+            ->and(Http::recorded()[1][0]->data())->toEqual(['action' => 'track.get', 'id' => '212'])
+            ->and($track['status'])->toBe(-2);
+    });
+
+    test('reuses the original import tracker when a persisted workflow step is retried', function () {
+        $data = new EventData(['body' => ['users_list' => ['caption' => [['datakey' => 'member.email']], 'rows' => [['x@y.test']]]]]);
+        $data->id = 'request-17';
+        $data->setCurrentStep('flow-2', 'contacts');
+        $subsystem = (new SendDataSubsystem(SendsayOperation::ImportMembers))->setProcessOptions(new ProcessOptions(['options' => $this->settings]));
+        Http::fakeSequence()->push(['track.id' => 34])
+            ->push(['errors' => [['id' => 'repeated_request.id']], 'obj' => ['track.id' => 34]]);
+        expect($subsystem->process(clone $data)->getData()['track_id'])->toBe(34)
+            ->and($subsystem->process(clone $data)->getData()['track_id'])->toBe(34);
+        $requestId = Http::recorded()[0][0]['request.id'];
+        expect($requestId)->not->toBeEmpty()->and(Http::recorded()[1][0]['request.id'])->toBe($requestId);
+        Http::assertSentCount(2);
+    });
+
+    test('rejects conflicting input before sending', function (string $operation, array $input) {
+        Http::fake();
+        expect(fn () => ($this->runStep)($operation, $input))->toThrow(DomainException::class);
+        Http::assertNothingSent();
+    })->with([
+        ['send-data', ['email' => 'x@y.test', 'obj' => ['base' => ['city' => 'Москва']], 'datakey' => []]],
+        ['send-data', ['email' => 'x@y.test', 'fields' => ['city' => null]]],
+        ['import-members', ['users_list' => 'csv', 'users_url' => 'rfs://upload/contacts.csv']],
+        ['import-members', ['users_list' => [['member' => ['email' => 'x@y.test']]]]],
+        ['send-issue', ['group' => 'personal', 'draft_id' => 12]],
+        ['send-issue', ['group' => 'personal', 'draft_id' => 12, 'users_list' => [['member' => ['email' => 'a@b.test']], ['member' => ['email' => 'c@d.test']]]]],
+        ['send-issue', ['group' => 'buyers', 'draft_id' => 12, 'users_list' => 'member.email,a@b.test']],
+        ['statistics', ['select' => []]],
+        ['start-sequence', ['sequence_id' => 8, 'email' => 'x@y.test', 'group' => 'buyers']],
+    ]);
+
+    test('reports rejection or an ambiguous result without resending the campaign', function (mixed $body, int $status, array $headers, string $message) {
+        Http::fakeSequence()->push($body, $status, $headers);
+        expect(fn () => ($this->runStep)('send-issue', ['group' => 'buyers', 'draft_id' => 12]))
+            ->toThrow(DomainException::class, $message);
+        Http::assertSentCount(1);
+    })->with([
+        'off-site redirect' => ['', 307, ['Location' => 'https://other.example/'], 'перенаправление'],
+        'redirect cycle' => [['REDIRECT' => '/general/api/v100/json/test_account'], 200, [], 'цикл'],
+        'rate limit' => [['errors' => [['id' => 'rate_limit']]], 503, [], 'rate_limit'],
+        'structured error' => [['errors' => [['id' => 'bad_params', 'explain' => ['letter' => ['subject' => 'required']]]]], 200, [], 'subject'],
+        'invalid JSON' => ['<html>unavailable</html>', 200, [], 'HTTP 200'],
+        'missing tracker' => [['duration' => 0.02], 200, [], 'ID задания'],
+    ]);
 });
 
 test('PayCloud sends the complete signed payment form via the configured driver', function () {

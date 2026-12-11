@@ -72,6 +72,23 @@
       "ai-local"
     ]
   },
+  "amocrm": {
+    "directory": "integration-hub-amocrm",
+    "role": "module",
+    "operations": [
+      "amocrm-create-lead",
+      "amocrm-update-lead",
+      "amocrm-change-stage",
+      "amocrm-find-contact",
+      "amocrm-create-contact",
+      "amocrm-update-contact",
+      "amocrm-link-contact",
+      "amocrm-create-task",
+      "amocrm-add-note",
+      "amocrm-run-salesbot"
+    ],
+    "editor_dependency": true
+  },
   "bitrix24": {
     "directory": "integration-hub-bitrix",
     "role": "module",
@@ -113,6 +130,45 @@
     "operations": [
       "default-values"
     ]
+  },
+  "google-docs": {
+    "directory": "integration-hub-google-docs",
+    "role": "module",
+    "operations": [
+      "google-docs-create",
+      "google-docs-read",
+      "google-docs-search",
+      "google-docs-copy",
+      "google-docs-rename",
+      "google-docs-move",
+      "google-docs-trash",
+      "google-docs-restore",
+      "google-docs-import",
+      "google-docs-export",
+      "google-docs-append-text",
+      "google-docs-overwrite",
+      "google-docs-clear",
+      "google-docs-insert-text",
+      "google-docs-replace-text",
+      "google-docs-fill-template",
+      "google-docs-delete-range",
+      "google-docs-format-text",
+      "google-docs-format-paragraph",
+      "google-docs-insert-image",
+      "google-docs-insert-table",
+      "google-docs-insert-page-break",
+      "google-docs-batch-update",
+      "google-docs-list-comments",
+      "google-docs-add-comment",
+      "google-docs-reply-comment",
+      "google-docs-resolve-comment",
+      "google-docs-list-permissions",
+      "google-docs-share",
+      "google-docs-update-permission",
+      "google-docs-revoke-permission",
+      "google-docs-list-revisions"
+    ],
+    "editor_dependency": true
   },
   "lms": {
     "directory": "integration-hub-lms",
@@ -167,14 +223,35 @@
     "directory": "integration-hub-sendsay",
     "role": "module",
     "operations": [
-      "sendsay-send-data"
+      "sendsay-send-data",
+      "sendsay-get-member",
+      "sendsay-member-exists",
+      "sendsay-add-to-group",
+      "sendsay-remove-from-group",
+      "sendsay-import-members",
+      "sendsay-send-issue",
+      "sendsay-start-sequence",
+      "sendsay-pause-sequence",
+      "sendsay-resume-sequence",
+      "sendsay-stop-sequence",
+      "sendsay-get-track",
+      "sendsay-statistics"
     ]
   },
-  "telegram": {
-    "directory": "integration-hub-telegram",
+  "messenger": {
+    "directory": "integration-hub-messenger",
     "role": "module",
     "operations": [
-      "telegram-send"
+      "telegram-send",
+      "slack-send-message",
+      "slack-update-message",
+      "slack-reply-in-thread",
+      "slack-delete-message",
+      "slack-upload-file",
+      "slack-open-dm",
+      "slack-add-reaction",
+      "slack-remove-reaction",
+      "slack-get-permalink"
     ],
     "http": [
       "/api/v1/telegram/callback",
@@ -189,5 +266,15 @@
       "get-value-map",
       "pair-exists"
     ]
+  },
+  "yandex-metrika": {
+    "directory": "integration-hub-yandex-metrika",
+    "role": "module",
+    "operations": [
+      "yandex-metrika-report",
+      "yandex-metrika-upload-conversions",
+      "yandex-metrika-upload-status"
+    ],
+    "editor_dependency": true
   }
 }

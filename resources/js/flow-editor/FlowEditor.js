@@ -354,6 +354,7 @@ export class FlowEditor {
         for (const field of element.querySelectorAll('[data-count]')) {
             const count = counts?.[field.dataset.count] ?? 0;
             field.textContent = this.nodeStatistics === null ? '—' : count.toLocaleString('ru');
+            field.classList.toggle('text-rose-700', field.dataset.count === 'errors' && count > 0);
         }
     }
     renderNode(node) {
@@ -370,6 +371,7 @@ export class FlowEditor {
                 <div title="Запуски, которые сейчас выполняют этот шаг"><dt>Сейчас</dt><dd data-count="active"></dd></div>
                 <div title="Вошли в узел сегодня по вашему местному времени"><dt>Сегодня</dt><dd data-count="today"></dd></div>
                 <div title="Вошли в узел за всё время"><dt>Всего</dt><dd data-count="total"></dd></div>
+                <div title="Запуски, завершившиеся ошибкой в этом блоке за всё время"><dt>Ошибки</dt><dd data-count="errors"></dd></div>
             </dl>`;
         el.querySelector('.wf-node-module').textContent = operation?.module.name ?? 'Модуль недоступен';
         el.querySelector('strong').textContent = node._ui.label || (operation?.name ?? node.subsystem);

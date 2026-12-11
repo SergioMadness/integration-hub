@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\DB;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\ProcessResponse;
+use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
+use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions as StoredOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
 
@@ -22,13 +24,48 @@ class DeploymentSupervisor implements Supervisor
                 || ConveyorDeliveries::id($stored) !== ConveyorDeliveries::id($request)) {
                 return null;
             }
-            $step = $this->supervisor->nextProcess($request);
+            $flow = $request->getCurrentFlow() !== '' ? Flow::find($request->getCurrentFlow()) : null;
+            $head = $flow?->head()?->getId();
+            $step = isset($flow->data[$head]['_auto_mapping'])
+                ? $this->nextPublishedStep($flow, $head, $request)
+                : $this->supervisor->nextProcess($request);
             if ($step !== null) {
                 $this->deliveries->reserve($request, $step->getId());
             }
 
             return $step;
         });
+    }
+
+    private function nextPublishedStep(Flow $flow, string $head, EventData $request): ?StoredOptions
+    {
+        $current = $request->getCurrentStep();
+        $body = $request->getData();
+        $next = $current === '' ? $head : WorkflowGraph::successor($flow->data[$current], $body);
+        $request->setNextStep($flow->id, $next ?? '');
+        if ($next === null) {
+            $request->setStatus(EventData::STATUS_SUCCESS)->save();
+
+            return null;
+        }
+
+        $node = $flow->data[$next];
+        $options = StoredOptions::where('owner_id', $flow->owner_id)->where('flow_id', $flow->id)->find($node['subsystem']);
+        if (! $options) {
+            $request->setProcessResponse($node['subsystem'], 'Параметры опубликованного шага недоступны.', false)
+                ->setStatus(EventData::STATUS_FAILED)->stopPropagation()->save();
+
+            return null;
+        }
+        if ($node['_auto_mapping'] ?? false) {
+            $options->mapping = [($current === '' ? 'original' : $current) => ''];
+        }
+        if ($options->getSubsystemId() === 'telegram-send') {
+            $options->options = WorkflowModule::telegramOptions($options->getOptions(), $body);
+        }
+        $request->setStatus(EventData::STATUS_QUEUE)->save();
+
+        return $options;
     }
 
     public function processResponse(ProcessResponse $response): EventData

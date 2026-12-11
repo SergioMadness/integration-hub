@@ -17,7 +17,7 @@ use RuntimeException;
 
 class WorkflowDefinitions
 {
-    private const PERSONAL_OPTIONS = ['connection_id', 'flow_id', 'bot-token', 'hook'];
+    private const PERSONAL_OPTIONS = ['connection_id', 'flow_id', 'bot-token', 'hook', 'apikey', 'api-key'];
 
     public function __construct(private readonly SubsystemPool $pool) {}
 
@@ -54,7 +54,7 @@ class WorkflowDefinitions
             $catalog[$id] = [
                 'id' => $id,
                 'name' => match ($id) {
-                    'telegram-send' => 'Вызвать метод Bot API',
+                    'telegram-send' => 'Вызвать метод Telegram Bot API',
                     'mapper' => 'Заменить значения полей',
                     'default-values' => 'Заполнить пустые поля',
                     default => Lang::get($item['name'], [], 'ru'),
@@ -105,6 +105,10 @@ class WorkflowDefinitions
                 'Ai' => 'Искусственный интеллект',
                 'Code' => 'Пользовательский код',
                 'Mcp' => 'Инструменты MCP',
+                'Messenger' => 'Мессенджеры',
+                'Amocrm' => 'amoCRM',
+                'YandexMetrika' => 'Яндекс.Метрика',
+                'GoogleDocs' => 'Google Документы',
                 'Bitrix24' => 'Битрикс24',
                 'SendData' => 'HTTP-запросы',
                 'Mapper' => 'Преобразование значений',
@@ -120,6 +124,12 @@ class WorkflowDefinitions
         $catalog = $this->catalog();
         foreach ($catalog as &$block) {
             $block['options'] = array_diff_key($block['options'], array_flip(self::PERSONAL_OPTIONS));
+            foreach ($block['options'] as &$option) {
+                if (in_array($option['type'] ?? '', ['amocrm-pipeline', 'amocrm-stage'], true)) {
+                    $option['type'] = 'integer';
+                }
+            }
+            unset($option);
         }
         if (isset($catalog['mcp-call-tool'])) {
             $catalog['mcp-call-tool']['options']['tool']['type'] = 'string';
@@ -161,12 +171,13 @@ class WorkflowDefinitions
                     WorkflowGraph::invalid("Блок «{$id}». ".$exception->getMessage());
                 }
             }
-            if (! $forTemplate && ($type === 'mcp-call-tool' || ($type === 'send-data' && filled($options['connection_id'] ?? null)))) {
+            $kind = WorkflowIntegrationAccess::connectionKind($type, $options);
+            if (! $forTemplate && $kind !== null) {
                 try {
-                    $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $type === 'mcp-call-tool' ? 'mcp' : 'http');
+                    $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $kind);
                     if ($type === 'send-data') {
                         ConnectedRequest::url($connection, $options['path'] ?? '');
-                    } elseif (! is_string($options['tool'] ?? null) || trim($options['tool']) === '') {
+                    } elseif ($type === 'mcp-call-tool' && (! is_string($options['tool'] ?? null) || trim($options['tool']) === '')) {
                         WorkflowGraph::invalid("Выберите инструмент MCP для блока «{$id}».");
                     }
                 } catch (\DomainException $exception) {

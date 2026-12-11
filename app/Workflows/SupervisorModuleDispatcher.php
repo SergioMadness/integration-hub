@@ -28,11 +28,8 @@ class SupervisorModuleDispatcher extends Dispatcher
 
         if ($owner === config('deployment.application')) {
             if ($this->deliveries->claim($event)) {
-                if (in_array($processOptions->getSubsystemId(), ['start', 'condition'], true)) {
-                    event(new EventToSupervisor(new ProcessResponse($event, $processOptions->getId())));
-                } else {
-                    $this->sendEvent($event, $processOptions);
-                }
+                $error = app(ConveyorModule::class)->process($event, $processOptions);
+                event(new EventToSupervisor(new ProcessResponse($event, $processOptions->getId(), $error === null, $error)));
             }
         } else {
             Bus::dispatch((new RunConveyorStep($owner, $event, $processOptions))->onConnection('rabbitmq')->onQueue('ihub.'.$owner));

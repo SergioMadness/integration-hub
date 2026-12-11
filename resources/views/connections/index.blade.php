@@ -11,7 +11,7 @@
             <div class="flex flex-wrap items-center gap-3 p-4">
                 <div class="min-w-0 flex-1">
                     <a class="font-medium text-blue-700 hover:underline" href="{{ route('connections.edit', $connection) }}">{{ $connection->name }}</a>
-                    <p class="break-all text-sm text-slate-600">{{ strtoupper($connection->kind) }} · {{ $connection->endpoint }}</p>
+                    <p class="break-all text-sm text-slate-600">{{ match ($connection->kind) { 'google-docs' => 'Google Документы', 'yandex-metrika' => 'Яндекс.Метрика', default => strtoupper($connection->kind) } }} · {{ $connection->endpoint }}</p>
                     @if($connection->authMode() === 'oauth2')
                         <p class="text-xs text-slate-500">{{ $connection->hasOAuthGrant() ? 'OAuth · Доступ предоставлен' : 'OAuth · Требуется авторизация' }}</p>
                     @endif
@@ -22,7 +22,7 @@
                 </form>
             </div>
         @empty
-            <p class="p-5 text-sm text-slate-600">Подключений пока нет. Добавьте адрес HTTP API или MCP-сервера для использования в процессах.</p>
+            <p class="p-5 text-sm text-slate-600">Подключений пока нет. Добавьте подключение для использования в процессах.</p>
         @endforelse
     </div>
     <a class="mt-5 inline-block text-sm text-blue-700" href="{{ route('flows.index') }}">← К процессам</a>

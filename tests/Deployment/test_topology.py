@@ -28,25 +28,34 @@ class TopologyTest(unittest.TestCase):
         self.assertEqual(services["worker-hub"]["environment"]["QUEUE_CONNECTION"], "database")
 
     def test_split_callback_and_queues_use_the_same_owner(self):
-        plan = self.config("modules: [default-values, telegram]\nservices: {delivery: {modules: [telegram]}}")
+        plan = self.config("modules: [default-values, messenger]\nservices: {delivery: {modules: [messenger]}}")
         self.assertEqual(plan["operations"]["telegram-send"], "delivery")
         services = self.spec(plan)["services"]
         self.assertTrue({"app-delivery", "worker-delivery", "rabbitmq"} <= services.keys())
         self.assertIn("--queue=ihub.delivery", services["worker-delivery"]["command"])
         self.assertIn("location ^~ /api/v1/tg/ {\n        set $backend app-delivery:9000;", nginx(plan))
-        self.assertNotIn("telegram", build_sets(plan)[1]["hub"])
+        self.assertNotIn("messenger", build_sets(plan)[1]["hub"])
         self.assertNotIn("ports", services["rabbitmq"])
+
+    def test_legacy_module_names_resolve_to_messenger(self):
+        current = self.config("modules: [messenger]\nservices: {delivery: {modules: [messenger]}}")
+        for alias in ("telegram", "messager"):
+            with self.subTest(alias=alias):
+                legacy = self.config(f"modules: [{alias}]\nservices: {{delivery: {{modules: [{alias}]}}}}")
+                self.assertEqual(legacy, current)
+                with self.assertRaisesRegex(ValueError, "Duplicate module"):
+                    self.config(f"modules: [{alias}, messenger]")
 
     def test_invalid_assignments_fail_before_docker(self):
         for services in [
-            "{system: {modules: [telegram]}}",
-            "{a: {modules: [telegram]}, b: {modules: [telegram]}}",
-            "{a: {modules: [telegram]}, a: {modules: [telegram]}}",
+            "{system: {modules: [messenger]}}",
+            "{a: {modules: [messenger]}, b: {modules: [messenger]}}",
+            "{a: {modules: [messenger]}, a: {modules: [messenger]}}",
             "{a: {modules: [unknown]}}",
             "{a: {modules: [supervisor]}}",
         ]:
             with self.subTest(services=services), self.assertRaises(ValueError):
-                self.config("modules: [telegram]\nservices: " + services)
+                self.config("modules: [messenger]\nservices: " + services)
 
     def test_only_the_owner_receives_the_code_sandbox_client(self):
         plan = self.config("modules: [code]\nservices: {runner: {modules: [code]}}")
@@ -56,5 +65,5 @@ class TopologyTest(unittest.TestCase):
         self.assertNotIn("ports", services["sandbox"])
 
     def test_https_origin_is_preserved_by_the_gateway(self):
-        plan = self.config("modules: [telegram]\nurl: https://example.test")
+        plan = self.config("modules: [messenger]\nurl: https://example.test")
         self.assertIn("fastcgi_param HTTPS on;", nginx(plan))

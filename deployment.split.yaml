@@ -3,4 +3,4 @@ modules: all
 default_application: hub
 services:
   telegram:
-    modules: [telegram]
+    modules: [messenger]

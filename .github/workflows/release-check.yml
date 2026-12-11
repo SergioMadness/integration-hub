@@ -114,7 +114,7 @@ jobs:
           fixture=$(cat /proc/sys/kernel/random/uuid)
           # All published ports stay on the loopback interface of this disposable runner.
           cat > "$IHUB_CI_ROOT/topology.yaml" <<'YAML'
-          modules: [api, default-values, telegram]
+          modules: [api, default-values, messenger]
           url: http://ihub.test
           port: 18080
           environment_file: smoke.env
@@ -134,7 +134,7 @@ jobs:
           cat >> "$IHUB_CI_ROOT/topology.yaml" <<'YAML'
           services:
             integrations:
-              modules: [default-values, telegram]
+              modules: [default-values, messenger]
           YAML
           ihub up
           smoke verify integrations

@@ -17,7 +17,7 @@ use professionalweb\IntegrationHub\SendData\Services\ConnectedRequest;
 
 class WorkflowModule
 {
-    public function execute(ProcessOptions $config, array $payload): array
+    public function execute(ProcessOptions $config, array $payload, ?EventData $source = null): array
     {
         $type = $config->getSubsystemId();
         if (in_array($type, ['default-values', 'mapper'], true)) {
@@ -71,11 +71,13 @@ class WorkflowModule
                 $payload['params']['chat_id'] = $options['chat_id'];
             }
             if (($payload['method'] ?? $options['method'] ?? '') === 'sendMessage') {
-                $payload['params'] = $this->telegramMessageParams($payload['params'] ?? [], $options['message_template'] ?? '');
+                $payload['params'] = $this->telegramMessageParams($payload['params'] ?? [], $options['message_template'] ?? '', $options['template_values'] ?? []);
             }
         }
 
-        $event = new EventToProcess(new EventRequest(['body' => $payload]), $config);
+        $source ??= new EventRequest;
+        $source->setData($payload);
+        $event = new EventToProcess($source, $config);
         try {
             $result = collect(event($event))->last(fn ($response): bool => $response instanceof EventData);
         } catch (ConnectionException $exception) {
@@ -96,7 +98,18 @@ class WorkflowModule
         return $output;
     }
 
-    private function telegramMessageParams(array $params, string $template): array
+    public static function telegramOptions(array $options, array $context): array
+    {
+        preg_match_all('/\{\{\s*@([\pL\pN_-]+(?:\.[\pL\pN_-]+)*)\s*\}\}/u', $options['message_template'] ?? '', $references);
+        $options['template_values'] = [];
+        foreach ($references[1] as $path) {
+            $options['template_values'][$path] = Arr::get($context, $path);
+        }
+
+        return $options;
+    }
+
+    private function telegramMessageParams(array $params, string $template, array $references): array
     {
         $text = $params['text'] ?? null;
         if (blank($template)) {
@@ -108,8 +121,8 @@ class WorkflowModule
         }
 
         $fields = is_array($text) ? $text : ['text' => $text];
-        $params['text'] = preg_replace_callback('/\{\{\s*([\pL\pN_-]+(?:\.[\pL\pN_-]+)*)\s*\}\}/u', static function (array $match) use ($fields): string {
-            $value = Arr::get($fields, $match[1]) ?? '—';
+        $params['text'] = preg_replace_callback('/\{\{\s*(@?)([\pL\pN_-]+(?:\.[\pL\pN_-]+)*)\s*\}\}/u', static function (array $match) use ($fields, $references): string {
+            $value = ($match[1] === '@' ? ($references[$match[2]] ?? null) : Arr::get($fields, $match[2])) ?? '—';
 
             return e(is_string($value) ? $value : json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }, $template);

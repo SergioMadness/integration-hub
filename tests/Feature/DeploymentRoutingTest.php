@@ -142,6 +142,48 @@ test('a late conveyor result cannot complete another node sharing the same proce
     expect($guard->nextProcess($duplicateRequest))->toBeNull();
 });
 
+test('the conveyor follows the published threshold and passes only the chosen predecessor to the join', function (int $amount, string $branch) {
+    $this->actingAs(User::factory()->create());
+    $nodes = [
+        'check' => ['id' => 'check', 'subsystem' => 'condition', 'next' => ['priority', 'standard'],
+            'condition' => [['field' => 'original.amount', 'operation' => '>=', 'value1' => 100, 'result' => ['priority']]]],
+        'priority' => ['id' => 'priority', 'subsystem' => 'default-values', 'next' => ['join']],
+        'standard' => ['id' => 'standard', 'subsystem' => 'default-values', 'next' => ['join']],
+        'join' => ['id' => 'join', 'subsystem' => 'default-values'],
+    ];
+    $this->post(route('flows.store'), ['name' => 'Order', 'is_active' => 1, 'flow_data' => json_encode($nodes)])->assertSessionHasNoErrors();
+    $flow = Flow::sole();
+    $event = deploymentRequest('order');
+    $event->setStatus(EventData::STATUS_QUEUE)->setCurrentStep($flow->id, 'check')->setData(['original' => ['amount' => $amount]])->save();
+    $deliveries = app(ConveyorDeliveries::class);
+    $supervisor = new DeploymentSupervisor(Mockery::mock(Supervisor::class), $deliveries);
+    $step = $supervisor->nextProcess($event);
+    expect($step->getId())->toBe($flow->data[$branch]['subsystem'])
+        ->and($event->fresh()->getNextStep())->toBe($branch)
+        ->and($deliveries->claim($event))->toBeTrue()
+        ->and($deliveries->complete($event, $step->getId()))->toBeTrue();
+
+    $event->move()->save();
+    expect($supervisor->nextProcess($event)->getMapping())->toBe([$branch => ''])
+        ->and($event->fresh()->getNextStep())->toBe('join');
+})->with([[99, 'standard'], [100, 'priority'], [101, 'priority']]);
+
+test('a rejected HTTP request returns an error to the conveyor supervisor', function () {
+    Event::fake([EventToSupervisor::class]);
+    Http::preventStrayRequests();
+    Http::fake(['https://example.test' => Http::response([], 404)]);
+    config(['deployment.enabled' => true, 'deployment.application' => 'hub', 'deployment.operations' => ['send-data' => 'hub']]);
+    $config = new ProcessOptions(['subsystem_id' => 'send-data', 'options' => ['url' => 'https://example.test', 'method' => 'POST']]);
+    $config->id = (string) Str::uuid();
+    $event = deploymentRequest('http-error');
+    $event->setStatus(EventData::STATUS_QUEUE)->setNextStep((string) Str::uuid(), 'send')->save();
+    app(ConveyorDeliveries::class)->reserve($event, $config->id);
+    app(SupervisorModuleDispatcher::class)->dispatch($event, $config);
+    Event::assertDispatched(EventToSupervisor::class, fn ($message) => ! $message->getProcessResponse()->isSucceed()
+        && str_contains($message->getProcessResponse()->getProcessResponse(), '404'));
+    Http::assertSentCount(1);
+});
+
 test('expired conveyor executions record an outcome and reject a delayed worker', function () {
     $event = deploymentRequest('expires');
     $flow = (string) Str::uuid();

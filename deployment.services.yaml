@@ -1,0 +1,34 @@
+# Run each business module in its own service.
+modules: all
+default_application: hub
+services:
+  advcake:
+    modules: [advcake]
+  aggregation:
+    modules: [aggregation]
+  ai:
+    modules: [ai]
+  bitrix24:
+    modules: [bitrix24]
+  code:
+    modules: [code]
+  default-values:
+    modules: [default-values]
+  lms:
+    modules: [lms]
+  mapper:
+    modules: [mapper]
+  mcp:
+    modules: [mcp]
+  paycloud:
+    modules: [paycloud]
+  postaffiliate:
+    modules: [postaffiliate]
+  send-data:
+    modules: [send-data]
+  sendsay:
+    modules: [sendsay]
+  telegram:
+    modules: [messenger]
+  value-mapper:
+    modules: [value-mapper]

@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 APP = Path(__file__).resolve().parents[1]
-PACKAGES = ("db", "send-data", "telegram")
+PACKAGES = ("amocrm", "db", "google-docs", "send-data", "messenger", "yandex-metrika")
 RUNTIME_DIRS = ("config", "database", "resources", "src")
 
 

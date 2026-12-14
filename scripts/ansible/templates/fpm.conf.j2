@@ -1,0 +1,18 @@
+[ihub]
+user = ihub
+group = ihub
+listen = /run/php/ihub.sock
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0660
+pm = dynamic
+pm.max_children = 12
+pm.start_servers = 2
+pm.min_spare_servers = 1
+pm.max_spare_servers = 4
+pm.max_requests = 500
+env[HOME] = /var/lib/ihub
+php_admin_value[max_execution_time] = 180
+php_admin_value[post_max_size] = 16M
+php_admin_value[upload_max_filesize] = 12M
+php_admin_flag[display_errors] = off

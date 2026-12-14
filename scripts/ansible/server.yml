@@ -1,0 +1,89 @@
+---
+- name: Install Debian packages for Laravel, Vite and the local database
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    name:
+      - acl
+      - ca-certificates
+      - composer
+      - curl
+      - nginx
+      - nodejs
+      - npm
+      - openssl
+      - php8.4-bcmath
+      - php8.4-cli
+      - php8.4-curl
+      - php8.4-fpm
+      - php8.4-intl
+      - php8.4-mbstring
+      - php8.4-pgsql
+      - php8.4-xml
+      - php8.4-zip
+      - postgresql
+      - python3-psycopg2
+      - rsync
+      - unzip
+
+- name: Prepare system accounts and persistent data
+  when: not ansible_check_mode
+  block:
+    - name: Separate the build, runtime and guest accounts
+      ansible.builtin.user:
+        name: "{{ item }}"
+        system: true
+        home: "/var/lib/{{ item }}"
+        shell: /usr/sbin/nologin
+        create_home: "{{ item != 'ihub-step' }}"
+      loop: [ihub, ihub-build, ihub-step]
+
+    - name: Enable PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql
+        state: started
+        enabled: true
+
+    # Debian uses peer authentication for local sockets. Only the ihub
+    # system user needs the matching PostgreSQL login.
+    - name: Create the application role
+      community.postgresql.postgresql_user:
+        name: ihub
+        role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+      become_user: postgres
+
+    - name: Create the application database
+      community.postgresql.postgresql_db:
+        name: ihub
+        owner: ihub
+      become_user: postgres
+
+    - name: Prepare the release directory
+      ansible.builtin.file:
+        path: "{{ ihub_root }}/releases"
+        state: directory
+        mode: "0755"
+
+    - name: Prepare persistent Laravel storage
+      ansible.builtin.file:
+        path: "{{ ihub_root }}/storage/{{ item }}"
+        state: directory
+        owner: ihub
+        group: ihub
+        mode: "0750"
+      loop: ["", app, app/private, app/public, framework, framework/cache/data, framework/sessions, framework/views, logs]
+
+    - name: Generate the encryption key only on first installation
+      ansible.builtin.shell: |
+        umask 077
+        openssl rand -base64 32 > app.key.tmp && mv app.key.tmp app.key
+      args:
+        chdir: "{{ ihub_root }}"
+        creates: "{{ ihub_root }}/app.key"
+
+    - name: Read the persistent encryption key
+      ansible.builtin.slurp:
+        src: "{{ ihub_root }}/app.key"
+      register: ihub_key
+      no_log: true

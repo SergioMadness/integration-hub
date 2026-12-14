@@ -1,9 +1,14 @@
 import './fields.js';
 import {messageEditor} from './messageEditor.js';
+import {previewPanel} from './preview.js';
 import {buildMapping, mappingRows, objectPaths, schemaFields} from './mapping.js';
 
 export function propertiesPanel() {
     return {
+        ...previewPanel,
+        get inspectedStep() {
+            return this.testRun?.steps.find(step => step.id === this.selectedNode?.id);
+        },
         selectedNode: null,
         mobilePanel: '',
         edge: {}, fields: [], edgeError: '',
@@ -29,6 +34,20 @@ export function propertiesPanel() {
         },
 
         subsystem(id) { return window.flowEditor?.subsystems.find((item) => item.id === id); },
+        resolveImport(type) {
+            const editor = window.flowEditor;
+            const node = editor.nodes.get(this.selectedNode.id);
+            if (!this.subsystem(type) || !node._ui.importReview) { return; }
+            if (node.subsystem !== type) {
+                node.subsystem = type;
+                node._process_options = {};
+            }
+            delete node._ui.importReview;
+            editor.element(node.id).remove();
+            editor.renderNode(node);
+            editor.selectNode(node.id);
+            editor.renderConnections();
+        },
         edgeLabel(from, to) { return window.flowEditor?.edgeLabel(from, to); },
         orderedTargets() {
             const rules = this.selectedNode.condition.map(rule => rule.result?.[0]).filter(Boolean);
@@ -185,7 +204,7 @@ export function propertiesPanel() {
             if (source === 'original') {
                 objectPaths(this.templateValue()).forEach(path => paths.add(path));
                 for (const node of editor.nodes.values()) {
-                    const used = [...Object.keys(node._mapping ?? {}), ...node.condition.map(rule => rule.field)];
+                    const used = [...Object.keys(node._mapping ?? {}), ...node.condition.map(rule => rule.field).filter(Boolean)];
                     used.filter(path => path?.startsWith('original.')).forEach(path => paths.add(path.slice(9)));
                 }
             } else if (editor.nodes.has(source)) {
@@ -220,22 +239,26 @@ export function propertiesPanel() {
         openConnection(from, to, isNew = false) {
             const editor = window.flowEditor;
             const rule = editor.getConnectionCondition(from, to);
-            this.edge = { from, to, isNew, conditional: !!rule || (isNew && editor.nodes.get(from).next.length > 1),
-                field: rule?.field ?? '', operation: rule?.operation ?? '=',
+            this.edge = { from, to, isNew, failure: rule?.operation === 'on-error', conditional: (!!rule && rule.operation !== 'on-error') || (isNew && editor.nodes.get(from).next.length > 1),
+                field: rule?.field ?? '', operation: rule?.operation === 'on-error' ? '=' : rule?.operation ?? '=',
                 value: Array.isArray(rule?.value1) ? rule.value1.join(', ') : rule?.value1 ?? '' };
             this.fields = [...new Set([...editor.availablePaths(from), ...this.sourcePaths('original').map(path => 'original.' + path)])];
             this.edgeError = '';
             this.$refs.edgeDialog.showModal();
         },
         saveEdge() {
-            const {from, to, conditional, field, operation, value} = this.edge;
+            const {from, to, conditional, failure, field, operation, value} = this.edge;
             const editor = window.flowEditor;
-            if (!conditional && editor.nodes.get(from).next.some(id => id !== to && !editor.getConnectionCondition(from, id))) {
+            if (failure && editor.nodes.get(from).condition.some(rule => rule.operation === 'on-error' && rule.result[0] !== to)) {
+                this.edgeError = 'У блока уже есть переход при ошибке.';
+                return;
+            }
+            if (!failure && !conditional && editor.nodes.get(from).next.some(id => id !== to && !editor.getConnectionCondition(from, id))) {
                 this.edgeError = 'У этого блока уже есть переход без условия.';
                 return;
             }
-            const rule = conditional ? { field: field.trim(), operation } : null;
-            if (conditional && !['empty','!|empty'].includes(operation)) {
+            const rule = failure ? {operation:'on-error'} : conditional ? { field: field.trim(), operation } : null;
+            if (!failure && conditional && !['empty','!|empty'].includes(operation)) {
                 rule.value1 = operation === 'in' ? String(value).split(',').map(v => v.trim()) : value;
             }
             editor.setConnectionCondition(from, to, rule);
@@ -290,7 +313,7 @@ export function propertiesPanel() {
                 this.runInputTemplate = signature;
             }
             this.sampleNodes = [...window.flowEditor.nodes.values()]
-                .filter(node => !['start','condition','default-values','mapper','execute-code','read-context','save-context'].includes(node.subsystem))
+                .filter(node => !['start','condition','default-values','mapper','execute-code','read-context','save-context','workflow-audit'].includes(node.subsystem))
                 .map(node => ({id:node.id, name:node._ui.label || this.subsystem(node.subsystem)?.name || node.id}));
             this.runMode = mode;
             this.runError = '';
@@ -307,6 +330,7 @@ export function propertiesPanel() {
             try {
                 const body = {input:this.$refs.runInputs.readValue()};
                 if (preview) {
+                    body.stream = true;
                     body.nodes = window.flowEditor.exportData();
                     const samples = [];
                     for (const item of this.$refs.samples.querySelectorAll('[data-sample]')) {
@@ -316,10 +340,15 @@ export function propertiesPanel() {
                     }
                     body.samples = Object.fromEntries(samples);
                 }
+                this.closePreview();
                 const response = await fetch(preview ? form.dataset.preview : form.dataset.run, {
-                    method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.elements._token.value },
+                    method: 'POST', headers: { 'Accept': preview ? 'application/json, application/x-ndjson' : 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': form.elements._token.value },
                     body: JSON.stringify(body),
                 });
+                if (preview && response.ok && response.headers.get('content-type')?.includes('application/x-ndjson')) {
+                    await this.watchPreview(response, body.input);
+                    return;
+                }
                 if (!response.headers.get('content-type')?.includes('application/json')) { throw new Error('Сервер не вернул результат. Обновите страницу и проверьте вход в систему.'); }
                 const data = await response.json();
                 if (!response.ok) { throw new Error(Object.values(data.errors ?? {}).flat()[0] ?? data.message); }

@@ -1,0 +1,34 @@
+{
+  "jira_connection": "<UUID подключения Jira>",
+  "ai_operation": "ai-local",
+  "model": "API KEY BENCH",
+  "file_hosts": [
+    "files.example.com"
+  ],
+  "tools": {
+    "get_player_info": {
+      "connection_id": "<UUID HTTP-подключения с базовым URL>",
+      "method": "<GET или POST из контракта API>",
+      "path": "<относительный путь операции>",
+      "json": true
+    },
+    "check_deposits": {
+      "connection_id": "<UUID HTTP-подключения с базовым URL>",
+      "method": "<GET или POST из контракта API>",
+      "path": "<относительный путь операции>",
+      "json": true
+    },
+    "check_withdrawals": {
+      "connection_id": "<UUID HTTP-подключения с базовым URL>",
+      "method": "<GET или POST из контракта API>",
+      "path": "<относительный путь операции>",
+      "json": true
+    },
+    "get_transaction_info": {
+      "connection_id": "<UUID HTTP-подключения с базовым URL>",
+      "method": "<GET или POST из контракта API>",
+      "path": "<относительный путь операции>",
+      "json": true
+    }
+  }
+}

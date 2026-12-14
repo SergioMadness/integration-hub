@@ -12,6 +12,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FlowController;
 use App\Http\Controllers\IntegrationAccessController;
 use App\Http\Controllers\TariffController;
+use App\Http\Controllers\WorkflowImportController;
 use App\Http\Controllers\WorkflowRunController;
 use App\Http\Controllers\WorkflowTemplateController;
 use Illuminate\Http\Request;
@@ -33,6 +34,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', fn (Request $request) => to_route('home', $request->query()));
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
+    Route::post('flows/escalation', [FlowController::class, 'escalation'])->name('flows.escalation');
+    Route::get('flows/import', [WorkflowImportController::class, 'create'])->name('flows.import');
+    Route::post('flows/import', [WorkflowImportController::class, 'store'])->name('flows.import.store');
     Route::resource('flows', FlowController::class)->except('show')->whereUuid('flow');
     Route::prefix('admin')->middleware('can:manage-workflow-templates')->group(function () {
         Route::get('templates/catalog', [WorkflowTemplateController::class, 'catalog'])->name('templates.catalog');
@@ -64,7 +68,10 @@ Route::middleware('auth')->group(function () {
         ->whereUuid('connection')->name('api.connections.tools');
     Route::get('api/connections/{connection}/pipelines', [ConnectionController::class, 'pipelines'])
         ->whereUuid('connection')->middleware('throttle:60,1')->name('api.connections.pipelines');
+    Route::get('flows/{id}/conversation', [WorkflowRunController::class, 'conversation'])->whereUuid('id')->name('flows.conversation');
+    Route::post('flows/{id}/conversation', [WorkflowRunController::class, 'message'])->whereUuid('id')->name('flows.message');
     Route::post('flows/preview', [WorkflowRunController::class, 'preview'])->name('flows.preview');
+    Route::post('flows/schedule/preview', [FlowController::class, 'previewSchedule'])->name('flows.schedule.preview');
     Route::post('flows/{id}/run', [WorkflowRunController::class, 'store'])->whereUuid('id')->name('flows.run');
     Route::match(['post', 'delete'], 'flows/{id}/webhook-token', [WorkflowRunController::class, 'token'])->whereUuid('id')->name('flows.webhook-token');
     Route::get('flows/{id}/runs', [WorkflowRunController::class, 'index'])->whereUuid('id')->name('flows.runs');

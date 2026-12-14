@@ -142,6 +142,13 @@ def build_sets(plan):
 
 def nginx(plan):
     https = "        fastcgi_param HTTPS on;\n" if urlsplit(plan["url"]).scheme == "https" else ""
+    redirect = ""
+    tls = ""
+    if plan.get("tls"):
+        # Port 80 inside the container stays available for loopback health probes.
+        redirect = "server {\n    listen 8081;\n    return 308 https://$host$request_uri;\n}\n"
+        tls = ("    listen 443 ssl;\n    ssl_certificate /etc/nginx/tls/fullchain.pem;\n"
+               "    ssl_certificate_key /etc/nginx/tls/privkey.pem;\n")
     def handler(service):
         return (f"set $backend app-{service}:9000;\n        include fastcgi_params;\n"
                 "        fastcgi_param SCRIPT_FILENAME /var/www/html/public/index.php;\n"
@@ -154,11 +161,13 @@ def nginx(plan):
                 for route in CATALOG[module].get("http", []):
                     match = "^~" if route.endswith("/") else "="
                     locations.append(f"    location {match} {route} {{\n        {handler(service)}\n    }}")
-    return """server {
+    return redirect + """server {
     listen 80 default_server;
-    server_name _;
+""" + tls + """    server_name _;
+    client_max_body_size 16m;
     root /var/www/html/public;
     resolver 127.0.0.11 ipv6=off valid=10s;
+    location ~ ^/\\.well-known/(oauth-authorization-server|oauth-protected-resource(/api/mcp)?)$ { try_files $uri @hub; }
     location ~ /\\. { return 404; }
     location ~ \\.php(?:/|$) { return 404; }
     location /build/ { try_files $uri =404; }
@@ -196,6 +205,7 @@ def compose(plan, project, variants, versions, auth):
     env = {"APP_NAME": "Integration Hub", "APP_ENV": "production", "APP_DEBUG": "false",
            "APP_KEY": "${IHUB_APP_KEY:?}", "APP_URL": plan["url"], "LOG_CHANNEL": "stderr",
            "DB_CONNECTION": "pgsql", "DB_HOST": "postgres", "DB_DATABASE": "ihub", "DB_USERNAME": "ihub",
+           "SESSION_DRIVER": "database", "SESSION_SECURE_COOKIE": str(plan["url"].startswith("https://")).lower(),
            "DB_PASSWORD": "${IHUB_DB_PASSWORD:?}", "CACHE_STORE": plan["cache"], "REDIS_HOST": "redis",
            "REDIS_CLIENT": "predis", "QUEUE_CONNECTION": queue, "DB_QUEUE": "ihub.system",
            "DB_QUEUE_RETRY_AFTER": "240", "NEW_EVENT_CONNECTION": queue, "NEW_EVENT_QUEUE": "ihub.system",
@@ -276,6 +286,14 @@ def compose(plan, project, variants, versions, auth):
                        "stop_grace_period": "200s",
                        "depends_on": {key: READY for key in services if key.startswith("app-")},
                        "healthcheck": health("CMD", "wget", "-q", "--spider", "http://127.0.0.1/up")}
+    if plan.get("tls"):
+        web = services["web"]
+        web["ports"].extend(["80:8081", "443:443"])
+        web["volumes"] = [
+            {"type": "bind", "source": source, "target": "/etc/nginx/tls/" + target,
+             "read_only": True, "bind": {"create_host_path": False}}
+            for target, source in plan["tls"].items()
+        ]
     result = {"name": project, "services": services, "volumes": volumes}
     if "code" in selected:
         result["networks"] = {"default": {}, "sandbox": {}}
@@ -302,7 +320,7 @@ def copy_application(destination):
         shutil.copyfile(file, target)
 
 
-def stage(plan, state, project):
+def stage(plan, state, project, *, module_root=None):
     from deployment_packages import stage_packages
     selected, groups = build_sets(plan)
     sets = sorted({tuple(sorted(group)) for group in [selected, *groups.values()]})
@@ -316,7 +334,8 @@ def stage(plan, state, project):
             context.mkdir()
             packages = context / "packages"
             packages.mkdir()
-            stage_packages(APP.parent, packages, [CATALOG[m]["directory"] for m in group], rabbitmq=len(groups) > 1)
+            stage_packages(APP.parent, packages, [CATALOG[m]["directory"] for m in group],
+                           rabbitmq=len(groups) > 1, module_root=module_root)
             copy_application(context / "app")
             shutil.copyfile(APP / "scripts/docker/Dockerfile", context / "Dockerfile")
             (context / "nginx.conf").write_text(nginx(plan), encoding="utf-8", newline="\n")
@@ -543,9 +562,12 @@ def main():
     parser.add_argument("-f", "--file", type=Path, default=APP / "deployment.yaml", help="installation YAML")
     parser.add_argument("--project", default="ihub", help="stable Compose project/volume namespace")
     parser.add_argument("--state-dir", type=Path, default=APP / ".ihub", help="persistent release history and generated credentials")
+    parser.add_argument("--prepared", help="build the extracted Ansible release in the project's releases directory")
     args = parser.parse_args()
     if args.disable and args.action != "windows-proxy":
         parser.error("--disable applies to windows-proxy")
+    if args.prepared is not None and (args.action != "up" or not re.fullmatch("[0-9a-f]{64}", args.prepared)):
+        parser.error("--prepared requires up and the SHA-256 of a prepared archive")
     try:
         project = name(args.project, "project")
         state = args.state_dir.resolve() / project
@@ -590,6 +612,10 @@ def main():
                 if len(prior) < 2:
                     raise ValueError("There is no previous release")
                 release = state / "releases" / prior[-2]
+            elif args.prepared:
+                release = state / "releases" / args.prepared
+                if json.loads((release / "compose.json").read_text())["name"] != project:
+                    raise ValueError("The prepared Compose project does not match --project")
             else:
                 release = stage(parse(args.file.resolve()), state, project)
             if args.action == "render":

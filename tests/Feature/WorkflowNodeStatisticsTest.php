@@ -24,6 +24,21 @@ beforeEach(function () {
     $this->stats = route('flows.node-statistics', ['id' => $this->flow->id, 'timezone' => 'Europe/Moscow']);
 });
 
+test('node statistics follow the version open in the editor even when a different draft exists', function () {
+    $update = route('flows.update', $this->flow);
+    foreach (['publish' => 'published', 'draft' => 'draft'] as $action => $node) {
+        $this->put($update, [
+            'name' => $node, 'publication_action' => $action,
+            'flow_data' => json_encode([$node => ['id' => $node, 'subsystem' => 'start']]),
+        ])->assertSessionHasNoErrors();
+    }
+
+    $this->getJson($this->stats)->assertOk()->assertJsonCount(1)->assertJsonPath('draft.total', 0);
+    $this->getJson($this->stats.'&version=2')->assertOk()->assertJsonCount(1)->assertJsonPath('published.total', 0);
+    $this->getJson($this->stats.'&version=1')->assertOk()->assertJsonCount(2)->assertJsonPath('send.total', 0);
+    $this->getJson($this->stats.'&version=3')->assertNotFound();
+});
+
 test('a visit is visible while running and belongs to the local day when the node was entered', function () {
     $this->travelTo(Carbon::parse('2026-12-06 20:59:59', 'UTC'));
     config(['workflows.integration_operators' => [$this->owner->uuid]]);

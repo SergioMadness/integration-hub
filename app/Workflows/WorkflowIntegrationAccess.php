@@ -13,7 +13,7 @@ use professionalweb\IntegrationHub\YandexMetrika\MetrikaOperation;
 
 class WorkflowIntegrationAccess
 {
-    private const LOCAL = ['start', 'condition', 'default-values', 'mapper', 'value-mapper', 'get-value-map', 'pair-exists', 'execute-code', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE];
+    private const LOCAL = ['start', 'condition', 'set-fields', 'workflow-audit', 'default-values', 'mapper', 'value-mapper', 'get-value-map', 'pair-exists', 'execute-code', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE];
 
     public function __construct(private readonly WorkflowDefinitions $definitions) {}
 
@@ -83,6 +83,7 @@ class WorkflowIntegrationAccess
         }
 
         return match ($type) {
+            'jira-search-escalation', 'jira-issue-types', 'jira-create-fields', 'jira-create-issue', 'jira-attach-files' => 'jira',
             'mcp-call-tool' => 'mcp',
             'send-data' => filled($options['connection_id'] ?? null) ? 'http' : null,
             default => null,

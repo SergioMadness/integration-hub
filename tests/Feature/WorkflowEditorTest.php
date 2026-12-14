@@ -120,6 +120,49 @@ test('preview uses sample output while an authorised live HTTP block sends the m
     Http::assertSent(fn ($request) => $request['id'] === 7);
 });
 
+test('a streamed preview follows the selected branch and reports the mapped input and output of each step', function (int $total, string $branch) {
+    $owner = User::factory()->create();
+    $nodes = editorWorkflow();
+    $nodes[$branch]['_mapping'] = ['original.order.total' => 'amount'];
+    $input = ['order' => ['total' => $total]];
+    $response = $this->actingAs($owner)->postJson(route('flows.preview'), ['nodes' => $nodes, 'input' => $input, 'stream' => true])
+        ->assertOk()->assertStreamed()->assertHeader('Content-Type', 'application/x-ndjson');
+    $events = collect(explode("\n", trim($response->streamedContent())))->map(fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR));
+
+    expect($events->pluck('type')->all())->toBe(['started', 'finished', 'started', 'finished', 'started', 'finished', 'complete'])
+        ->and($events->take(6)->pluck('step.id')->all())->toBe(['start', 'start', 'split', 'split', $branch, $branch])
+        ->and($events[3]['step']['next'])->toBe($branch)
+        ->and($events[4]['step'])->toBe(['id' => $branch, 'input' => ['amount' => $total]])
+        ->and($events[5]['step']['output'])->toBe(['amount' => $total, 'queue' => $branch])
+        ->and($events->last()['status'])->toBe('success');
+    $this->assertDatabaseCount('billing_usage', 1);
+    $this->assertDatabaseHas('billing_usage', ['owner_id' => $owner->uuid, 'source' => 'preview', 'status' => 'success', 'steps' => 3]);
+    $this->assertDatabaseCount('workflow_node_visits', 0);
+})->with([[99, 'normal'], [100, 'priority']]);
+
+test('streamed integration previews return only the current sample or block error', function () {
+    Http::fake();
+    $nodes = ['send' => ['id' => 'send', 'subsystem' => 'send-data', '_process_options' => ['url' => 'https://example.test/orders', 'method' => 'POST']]];
+    $body = ['nodes' => $nodes, 'input' => ['id' => 7], 'stream' => true];
+    $this->actingAs(User::factory()->create());
+    foreach ([['send' => ['reply' => "Строка\n2"]], []] as $samples) {
+        $response = $this->postJson(route('flows.preview'), $body + ['samples' => $samples])->assertOk()->assertStreamed();
+        $events = array_map(fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR), explode("\n", trim($response->streamedContent())));
+        expect($events[0])->toBe(['type' => 'started', 'step' => ['id' => 'send', 'input' => ['id' => 7]]])
+            ->and($events[1]['type'])->toBe('finished')
+            ->and($events[2])->toBe(['type' => 'complete', 'status' => $samples ? 'success' : 'failed']);
+        if ($samples) {
+            expect($events[1]['step']['simulated'])->toBeTrue()->and($events[1]['step']['output'])->toBe($samples['send']);
+        } else {
+            expect($events[1]['step']['error'])->toContain('send')->and($events[1]['step'])->not->toHaveKey('output');
+        }
+    }
+    Http::assertNothingSent();
+    $this->postJson(route('flows.preview'), ['nodes' => [], 'input' => [], 'stream' => true])
+        ->assertUnprocessable()->assertJsonValidationErrors('nodes');
+    $this->assertDatabaseCount('billing_usage', 2);
+});
+
 test('a Telegram block sends the complete order to its configured chat and checks the bot response', function (array $reply, string $status) {
     $owner = User::factory()->create();
     $this->actingAs($owner);

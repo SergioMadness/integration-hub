@@ -3,7 +3,7 @@
     <table class="w-full max-w-xl text-left text-sm">
         <thead><tr class="border-b border-slate-200"><th class="py-2">Источник</th><th>Запуски</th><th>Начатые шаги</th></tr></thead>
         <tbody>
-            @foreach(['manual' => 'Ручные запуски', 'webhook' => 'Вебхуки', 'workflow' => 'Из других процессов', 'preview' => 'Предпросмотры'] as $key => $label)
+            @foreach(['manual' => 'Ручные запуски', 'schedule' => 'По расписанию', 'webhook' => 'Вебхуки', 'mcp' => 'MCP', 'workflow' => 'Из других процессов', 'preview' => 'Предпросмотры'] as $key => $label)
                 <tr class="border-b border-slate-100"><td class="py-2">{{ $label }}</td><td>{{ $usage->get($key)?->runs ?? 0 }}</td><td>{{ $usage->get($key)?->steps ?? 0 }}</td></tr>
             @endforeach
         </tbody>

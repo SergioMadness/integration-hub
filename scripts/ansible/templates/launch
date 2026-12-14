@@ -1,0 +1,9 @@
+# One connection carries a language line, JSON until EOF, then a bounded reply.
+set -eu
+IFS= read -r language
+case "$language" in
+    python) /usr/bin/python3 -I -B -X utf8 /code/run.py >/dev/null ;;
+    javascript) /usr/bin/node -e "$(/usr/bin/cat /code/run.js)" >/dev/null ;;
+    *) exit 1 ;;
+esac
+exec /usr/bin/head -c 2097153 /tmp/reply.json

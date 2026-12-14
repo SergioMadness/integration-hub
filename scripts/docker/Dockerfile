@@ -12,8 +12,9 @@ WORKDIR /var/www/html
 COPY packages/ ./
 ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN --mount=type=cache,target=/root/.composer/cache \
-    --mount=type=secret,id=composer_auth,env=COMPOSER_AUTH \
-    composer update --no-dev --no-install --no-interaction --no-scripts --no-progress \
+    --mount=type=secret,id=composer_auth \
+    if [ -f /run/secrets/composer_auth ]; then export COMPOSER_AUTH="$(cat /run/secrets/composer_auth)"; fi \
+    && composer update --no-dev --no-install --no-interaction --no-scripts --no-progress \
     && composer install --no-dev --prefer-dist --no-interaction --no-scripts --no-progress
 
 FROM node:22-bookworm-slim@sha256:48e4b67d85f87bd551df43704e24d252f56cc5f8e9718841aace50f19948f0f9 AS assets
@@ -23,6 +24,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY app/vite.config.js ./
 COPY app/resources ./resources
 COPY --from=dependencies /var/www/html/vendor/laravel/framework/src/Illuminate/Pagination/resources/views ./vendor/laravel/framework/src/Illuminate/Pagination/resources/views
+COPY --from=dependencies /var/www/html/vendor/professionalweb ./vendor/professionalweb
 RUN npm run build
 
 FROM node:22-bookworm-slim@sha256:48e4b67d85f87bd551df43704e24d252f56cc5f8e9718841aace50f19948f0f9 AS claude

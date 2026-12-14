@@ -3,6 +3,7 @@
 namespace App\Workflows;
 
 use App\Models\User;
+use App\Workflows\Imports\ImportedWorkflow;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
@@ -24,12 +25,18 @@ class WorkflowDefinitions
     public function catalog(): array
     {
         $catalog = [];
-        foreach (['start' => 'Входные данные', 'condition' => 'Условие', 'run-workflow' => 'Запустить процесс'] as $id => $name) {
+        foreach (['start' => 'Входные данные', 'condition' => 'Условие', 'set-fields' => 'Задать поля', 'workflow-audit' => 'Записать результат проверки', 'run-workflow' => 'Запустить процесс'] as $id => $name) {
             $catalog[$id] = [
                 'id' => $id, 'name' => $name, 'module' => ['id' => 'workflow', 'name' => 'Управление процессом'],
                 'options' => [], 'available_fields' => [], 'out_fields' => [],
             ];
         }
+        $catalog['workflow-audit']['available_fields'] = ['record' => 'Запись в историю запуска'];
+        $catalog['set-fields']['options'] = [
+            'keep_input' => ['name' => 'Сохранить остальные входные поля', 'type' => 'boolean'],
+            'sources' => ['name' => 'Поля результата и пути к значениям на входе', 'type' => 'array'],
+            'values' => ['name' => 'Постоянные значения полей', 'type' => 'array'],
+        ];
         $catalog['run-workflow']['options']['flow_id'] = ['name' => 'Дочерний процесс', 'type' => 'select', 'choices' => [], 'placeholder' => 'Выберите процесс'];
         foreach ([ConversationContext::READ => 'Прочитать контекст', ConversationContext::SAVE => 'Сохранить контекст'] as $id => $name) {
             $catalog[$id] = [
@@ -38,6 +45,7 @@ class WorkflowDefinitions
                 'out_fields' => ['state' => 'Состояние диалога'],
             ];
         }
+        $catalog[ConversationContext::SAVE]['options']['checkpoint'] = ['type' => 'boolean', 'name' => 'Зафиксировать состояние до следующего шага'];
         $path = config('deployment.enabled') ? config('deployment.catalog_path') : null;
         $operations = $path ? File::json($path, JSON_THROW_ON_ERROR) : $this->installedOperations();
 
@@ -138,12 +146,20 @@ class WorkflowDefinitions
         return $catalog;
     }
 
-    public function graph(array $definition, ?string $owner = null, bool $forTemplate = false): WorkflowGraph
+    public function graph(array $definition, ?string $owner = null, bool $forTemplate = false, bool $allowUnbound = false, bool $draft = false): WorkflowGraph
     {
         $catalog = $this->catalog();
         $graph = new WorkflowGraph($definition);
         foreach ($graph->nodes as $id => $node) {
             $type = $node['subsystem'];
+            if ($type === ImportedWorkflow::PLACEHOLDER || isset($node['_ui']['importReview'])) {
+                if (! $draft) {
+                    WorkflowGraph::invalid('Завершите настройку импортированного блока «'.($node['_ui']['label'] ?? $id).'».');
+                }
+                if ($type === ImportedWorkflow::PLACEHOLDER) {
+                    continue;
+                }
+            }
             if (! isset($catalog[$type])) {
                 WorkflowGraph::invalid("Для блока «{$id}» недоступен модуль «{$type}».");
             }
@@ -172,7 +188,7 @@ class WorkflowDefinitions
                 }
             }
             $kind = WorkflowIntegrationAccess::connectionKind($type, $options);
-            if (! $forTemplate && $kind !== null) {
+            if (! $forTemplate && $kind !== null && ! ($allowUnbound && blank($options['connection_id'] ?? null))) {
                 try {
                     $connection = ExternalConnection::forStep($options['connection_id'] ?? null, $owner, $kind);
                     if ($type === 'send-data') {
@@ -193,6 +209,18 @@ class WorkflowDefinitions
                 if (! WorkflowGraph::fieldPath($source) || ! array_all((array) $destination, fn ($path): bool => $path === '' || WorkflowGraph::fieldPath($path))
                     || (! is_string($destination) && (! is_array($destination) || ! array_is_list($destination)))) {
                     WorkflowGraph::invalid("Укажите пути полей в сопоставлении блока «{$id}».");
+                }
+            }
+            if ($type === 'set-fields') {
+                foreach ($options['sources'] ?? [] as $field => $source) {
+                    if (! WorkflowGraph::fieldPath($field) || ! WorkflowGraph::fieldPath($source)) {
+                        WorkflowGraph::invalid("Проверьте пути копируемых полей в блоке «{$id}».");
+                    }
+                }
+                foreach (array_keys($options['values'] ?? []) as $field) {
+                    if (! WorkflowGraph::fieldPath($field)) {
+                        WorkflowGraph::invalid("Проверьте имена полей в блоке «{$id}».");
+                    }
                 }
             }
         }

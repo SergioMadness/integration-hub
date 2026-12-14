@@ -4,6 +4,7 @@ namespace App\Workflows;
 
 use DomainException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use professionalweb\IntegrationHub\Code\Sandbox;
@@ -20,6 +21,18 @@ class WorkflowModule
     public function execute(ProcessOptions $config, array $payload, ?EventData $source = null): array
     {
         $type = $config->getSubsystemId();
+        if ($type === 'set-fields') {
+            $options = $config->getOptions();
+            $result = ($options['keep_input'] ?? false) ? $payload : [];
+            foreach ($options['sources'] ?? [] as $field => $source) {
+                Arr::set($result, $field, Arr::get($payload, $source));
+            }
+            foreach ($options['values'] ?? [] as $field => $value) {
+                Arr::set($result, $field, $value);
+            }
+
+            return $result;
+        }
         if (in_array($type, ['default-values', 'mapper'], true)) {
             $handler = app($type === 'default-values' ? DefaultValuesSubsystem::class : MapperSubsystem::class);
 
@@ -51,7 +64,7 @@ class WorkflowModule
             $client->withHeaders($options['headers'] ?? []);
             $response = $client->{strtolower($method)}($url, $payload);
             if (! $response->successful()) {
-                throw new DomainException("HTTP-запрос завершился с кодом {$response->status()}.");
+                throw new DomainException("HTTP-запрос завершился с кодом {$response->status()}.", previous: new RequestException($response));
             }
 
             return ['response' => $response->json() ?? $response->body()];

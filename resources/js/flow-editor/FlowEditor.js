@@ -1,4 +1,5 @@
 import { CanvasNavigation } from './CanvasNavigation.js';
+import { connectionPaths, layoutNodes } from './layout.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
@@ -32,6 +33,7 @@ export class FlowEditor {
         surface.addEventListener('dragover', e => e.preventDefault());
         surface.addEventListener('drop', e => {
             e.preventDefault();
+            if (this.canvas.hasAttribute('data-testing')) { return; }
             const type = e.dataTransfer.getData('subsystem_id');
             const rect = canvas.getBoundingClientRect();
             const {scale, minX, minY} = this.navigation;
@@ -82,6 +84,12 @@ export class FlowEditor {
     setSubsystems(subsystems) { this.subsystems = subsystems; }
     status(text) { document.getElementById('editor-status').textContent = text; }
     element(id) { return document.getElementById('node-' + id); }
+    focusNode(id) {
+        const element = this.element(id);
+        if (!element) { return; }
+        this.selectNode(id);
+        this.navigation.centerOn({x: element.offsetLeft + element.offsetWidth / 2, y: element.offsetTop + element.offsetHeight / 2});
+    }
 
     importData(data) {
         this.nodes.clear();
@@ -256,28 +264,32 @@ export class FlowEditor {
         this.element(id).style.left = x + 'px';
         this.element(id).style.top = y + 'px';
     }
-    arrange() {
-        const depth = new Map(), degree = new Map(), rows = new Map();
-        const queue = [];
-        this.nodes.forEach(node => {
-            degree.set(node.id, node.prev.length);
-            if (!node.prev.length) { queue.push(node.id); }
+    nodeBoxes() {
+        return Array.from(this.nodes.values(), ({id, next, _ui}) => {
+            const el = this.element(id);
+            return {id, next, x:_ui.x, y:_ui.y, width:el.offsetWidth, height:el.offsetHeight};
         });
-        while (queue.length) {
-            const id = queue.shift(), col = depth.get(id) ?? 0, row = rows.get(col) ?? 0;
-            this.position(id, 48 + col * 320, 84 + row * 156);
-            rows.set(col, row + 1);
-            for (const to of this.nodes.get(id).next) {
-                depth.set(to, Math.max(depth.get(to) ?? 0, col + 1));
-                degree.set(to, degree.get(to) - 1);
-                if (degree.get(to) === 0) { queue.push(to); }
-            }
+    }
+    arrange() {
+        if (!this.nodes.size || this.canvas.hasAttribute('data-testing')) { return; }
+        const positions = layoutNodes(this.nodeBoxes());
+        if (!positions) {
+            this.status('Удалите циклические связи, чтобы упорядочить блоки.');
+            return;
+        }
+        this.cancelConnecting();
+        for (const [id, {x, y}] of positions) {
+            this.position(id, x, y);
+            delete this.element(id).dataset.autoplace;
         }
         this.renderConnections();
+        const focus = this.element(this.selectedNodeId) ?? this.element(this.inputNode()?.id ?? positions.keys().next().value);
+        this.navigation.fit({x:focus.offsetLeft + focus.offsetWidth / 2, y:focus.offsetTop + focus.offsetHeight / 2});
     }
     edgeLabel(from, to) {
         const rule = this.getConnectionCondition(from, to);
         if (!rule) { return this.nodes.get(from).next.length > 1 ? 'Иначе' : 'Далее'; }
+        if (rule.operation === 'on-error') { return 'При ошибке'; }
         if (rule.operation === 'empty') { return rule.field + ' пусто'; }
         if (rule.operation === '!|empty') { return rule.field + ' заполнено'; }
         const value = Array.isArray(rule.value1) ? rule.value1.join(', ') : rule.value1;
@@ -361,7 +373,7 @@ export class FlowEditor {
         const el = document.createElement('div');
         el.id = 'node-' + node.id;
         el.tabIndex = 0;
-        el.className = 'node wf-node absolute';
+        el.className = 'node wf-node absolute wrap-anywhere';
         el.dataset.kind = ['start','condition'].includes(node.subsystem) ? node.subsystem : 'action';
         const operation = this.subsystems.find(s => s.id === node.subsystem);
         el.innerHTML = `<span class="wf-node-module"></span>
@@ -373,7 +385,7 @@ export class FlowEditor {
                 <div title="Вошли в узел за всё время"><dt>Всего</dt><dd data-count="total"></dd></div>
                 <div title="Запуски, завершившиеся ошибкой в этом блоке за всё время"><dt>Ошибки</dt><dd data-count="errors"></dd></div>
             </dl>`;
-        el.querySelector('.wf-node-module').textContent = operation?.module.name ?? 'Модуль недоступен';
+        el.querySelector('.wf-node-module').textContent = node._ui.importReview ? 'Требует настройки' : (operation?.module.name ?? 'Модуль недоступен');
         el.querySelector('strong').textContent = node._ui.label || (operation?.name ?? node.subsystem);
         el.querySelector('small').textContent = node.id;
         this.updateNodeStatistics(el, node.id);
@@ -393,7 +405,7 @@ export class FlowEditor {
     }
 
     startNodeDrag(event, node) {
-        if (!event.isPrimary || event.button !== 0 || event.target.closest('button') || this.connectingFrom) { return; }
+        if (!event.isPrimary || event.button !== 0 || event.target.closest('button') || this.connectingFrom || this.canvas.hasAttribute('data-testing')) { return; }
         const el = event.currentTarget;
         const rect = el.getBoundingClientRect();
         const grabX = (event.clientX - rect.left) / this.navigation.scale;
@@ -445,9 +457,10 @@ export class FlowEditor {
         this.conditionBadges.replaceChildren();
         let width = 800, height = 600;
         const elements = this.canvas.querySelectorAll('.wf-node');
-        for (const element of elements) {
-            width = Math.max(width, element.offsetLeft + element.offsetWidth + 64);
-            height = Math.max(height, element.offsetTop + element.offsetHeight + 64);
+        const boxes = this.nodeBoxes();
+        for (const box of boxes) {
+            width = Math.max(width, box.x + box.width + 64);
+            height = Math.max(height, box.y + box.height + 64);
         }
         this.canvas.style.width = width + 'px';
         this.canvas.style.height = height + 'px';
@@ -460,38 +473,31 @@ export class FlowEditor {
             return el;
         };
         const paths = [];
-        this.nodes.forEach(node => node.next.forEach(to => {
-            const target = this.nodes.get(to);
-            if (!target) { return; }
-            const first = this.element(node.id), last = this.element(to);
-            const x = node._ui.x + first.offsetWidth, y = node._ui.y + first.offsetHeight / 2;
-            const x2 = target._ui.x, y2 = target._ui.y + last.offsetHeight / 2;
-            const bend = Math.max(36, Math.abs(x2 - x) / 2);
-            const d = 'M' + x + ',' + y + ' C' + (x+bend) + ',' + y + ' ' + (x2-bend) + ',' + y2 + ' ' + x2 + ',' + y2;
+        for (const {from, to, d, labelX, labelY} of connectionPaths(boxes)) {
             paths.push(d);
             const group = make('g', {class:'wf-edge'});
-            const conditional = this.getConnectionCondition(node.id, to);
+            const conditional = this.getConnectionCondition(from, to);
             const line = make('path', {d,fill:'none',stroke:conditional ? '#6366f1' : '#94a3b8','stroke-width':2,'marker-end':'url(#edge-tip)'});
             const hit = make('path', {d,fill:'none',stroke:'transparent','stroke-width':14,'pointer-events':'stroke'});
-            const label = this.edgeLabel(node.id,to);
+            const label = this.edgeLabel(from, to);
             const title = make('title', {});
             title.textContent = label;
             group.append(title,line,hit);
             const openConnection = () => {
+                if (this.canvas.hasAttribute('data-testing')) { return; }
                 this.hideConditionPreview();
-                document.dispatchEvent(new CustomEvent('flow:connection-clicked', {detail:{from:node.id, to}}));
+                document.dispatchEvent(new CustomEvent('flow:connection-clicked', {detail:{from, to}}));
             };
-            const midX = (x + x2) / 2, midY = (y + y2) / 2;
             if (conditional) {
-                this.addConditionBadge(midX, midY, node.id, to, label, openConnection);
-            } else if (node.next.length > 1) {
-                const caption = make('text', {x:midX,y:midY-6,'text-anchor':'middle','pointer-events':'all'});
+                this.addConditionBadge(labelX, labelY, from, to, label, openConnection);
+            } else if (this.nodes.get(from).next.length > 1) {
+                const caption = make('text', {x:labelX,y:labelY-6,'text-anchor':'middle','pointer-events':'all'});
                 caption.textContent = label;
                 group.append(caption);
             }
             group.addEventListener('click', openConnection);
             this.svg.append(group);
-        }));
+        }
         this.navigation.renderGraph(elements, paths, paths.length ? this.svg.getBBox() : null);
     }
     highlight(steps) {

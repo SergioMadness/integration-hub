@@ -2,8 +2,14 @@
 
 use App\Billing\BillingOrder;
 use App\Billing\Subscriptions;
+use App\Jobs\RunScheduledWorkflow;
+use App\Models\User;
 use App\Workflows\ConveyorDeliveries;
+use App\Workflows\EscalationWorkflow;
 use App\Workflows\WorkflowDefinitions;
+use App\Workflows\WorkflowSchedule;
+use Carbon\CarbonImmutable;
+use Cron\CronExpression;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -39,8 +45,43 @@ Artisan::command('billing:reconcile', function (Subscriptions $subscriptions) {
     return $failed ? 1 : 0;
 })->purpose('Сверить ожидающие платежи с PayCloud');
 
+Artisan::command('workflow:run-due', function (): int {
+    $minute = CarbonImmutable::now('UTC')->startOfMinute();
+    $flows = WorkflowSchedule::pending($minute)->select(['id', 'published_version', 'schedule_cron', 'schedule_timezone']);
+    $failed = 0;
+    foreach ($flows->lazyById() as $flow) {
+        try {
+            if ((new CronExpression($flow->schedule_cron))->isDue($minute, $flow->schedule_timezone)) {
+                RunScheduledWorkflow::dispatch($flow->id, $flow->published_version, $minute);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->error("Не удалось обработать расписание процесса {$flow->id}.");
+            $failed++;
+        }
+    }
+
+    return $failed ? 1 : 0;
+})->purpose('Запустить процессы, назначенные на текущую минуту');
+
+if (! config('deployment.enabled') || config('deployment.application') === config('deployment.hub')) {
+    Schedule::command('workflow:run-due')->everyMinute()->withoutOverlapping(5);
+}
+
 Schedule::command('billing:reconcile')->everyFiveMinutes()->withoutOverlapping(20);
 
 if (config('deployment.enabled') && config('deployment.application') === config('deployment.hub')) {
     Schedule::call(fn () => app(ConveyorDeliveries::class)->expire())->name('ihub:expire-conveyor-steps')->everyMinute();
 }
+
+Artisan::command('workflow:install-escalation {owner : UUID владельца} {--bindings= : JSON с подключениями и путями API} {--publish : Опубликовать и активировать процесс}', function (
+    EscalationWorkflow $escalation,
+): int {
+    $owner = User::where('uuid', $this->argument('owner'))->firstOrFail();
+    $publish = (bool) $this->option('publish');
+    $bindings = $this->option('bindings') ? File::json($this->option('bindings'), JSON_THROW_ON_ERROR) : [];
+    $flow = $escalation->install($owner, $bindings, $publish);
+    $this->info(($flow->is_active ? 'Опубликованный процесс' : 'Черновик процесса')." — {$flow->id}");
+
+    return 0;
+})->purpose('Установить в личном кабинете процесс эскалации. Пример настроек: resources/workflows/jira-escalation.bindings.example.json');

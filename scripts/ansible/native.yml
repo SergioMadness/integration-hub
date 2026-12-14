@@ -1,0 +1,88 @@
+---
+- name: Deploy the Integration Hub monolith directly on Debian
+  hosts: ihub
+  become: true
+  serial: 1
+  vars:
+    ihub_root: /srv/ihub
+    ihub_tls: "{{ ihub_tls_certificate is defined }}"
+    ihub_scheme: "{{ 'https' if ihub_tls else 'http' }}"
+    ihub_claude_version: "2.1.337"
+    ihub_services:
+      worker: queue:work database --queue=ihub.system,default --sleep=1 --timeout=180 --tries=1
+      scheduler: schedule:work
+
+  tasks:
+    - name: Check the target and the two virtual hosts
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+          - ansible_facts.service_mgr == 'systemd'
+          - ansible_facts.architecture in ['x86_64', 'aarch64']
+          - ihub_domain is match('^(?:[a-z0-9][a-z0-9-]*\.)+[a-z0-9-]+$')
+          - (ihub_tls_certificate is defined) == (ihub_tls_key is defined)
+          - not ihub_tls or (ihub_tls_certificate is match('^/[a-zA-Z0-9_./-]+$') and ihub_tls_key is match('^/[a-zA-Z0-9_./-]+$'))
+
+    - name: Check SSE4.2 support required by Claude Code on x86-64
+      ansible.builtin.command: grep -qw sse4_2 /proc/cpuinfo
+      when: ansible_facts.architecture == 'x86_64'
+      changed_when: false
+      check_mode: false
+
+    - name: Check optional integration settings
+      ansible.builtin.assert:
+        that:
+          - item.key is match('^[A-Z][A-Z0-9_]*$')
+          - item.value is string
+          - item.key is not match('^(APP_|DB_|QUEUE_|CACHE_|SESSION_|IHUB_(HUB|APPLICATION|DEPLOYMENT|OPERATIONS|CODE_SOCKET|CATALOG_PATH)$|NEW_EVENT_|SUPERVISOR_|CLAUDE_CODE_BINARY$)')
+        quiet: true
+      loop: "{{ ihub_environment | default({}) | dict2items }}"
+      no_log: true
+
+    - name: Allocate a private bundle on the controller
+      ansible.builtin.tempfile:
+        suffix: .tar
+      delegate_to: localhost
+      become: false
+      register: bundle_file
+      changed_when: false
+      check_mode: false
+
+    - name: Prepare the selected release
+      block:
+        - name: Collect all local modules and pinned third-party packages
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - "{{ playbook_dir }}/bundle.py"
+              - "{{ bundle_file.path }}"
+          delegate_to: localhost
+          become: false
+          register: bundle_result
+          changed_when: false
+          check_mode: false
+
+        - name: Read the source digest and operation owners
+          ansible.builtin.set_fact:
+            bundle: "{{ bundle_result.stdout | from_json }}"
+
+        - name: Install server prerequisites
+          ansible.builtin.import_tasks: server.yml
+
+        - name: Deploy the application
+          ansible.builtin.import_tasks: release.yml
+          when: not ansible_check_mode
+
+        - name: Configure and verify the running application
+          ansible.builtin.import_tasks: services.yml
+          when: not ansible_check_mode
+      always:
+        - name: Remove the temporary source bundle
+          ansible.builtin.file:
+            path: "{{ bundle_file.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          check_mode: false

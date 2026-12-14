@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b4d8402f6b7ca4c47e6a832f68b7134f",
+    "content-hash": "bdd83a74251224cc070f3d135117e2bc",
     "packages": [
         {
             "name": "brick/math",
@@ -3758,7 +3758,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-ai.git",
-                "reference": "f7dda2425099c5f5b249467b179b0a78f61ed7f7"
+                "reference": "ec7ff32a343bf66bb44a60bb51dbd01e8c660ad9"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -3783,7 +3783,7 @@
                 "MIT"
             ],
             "description": "Text generation operations for Integration Hub workflows",
-            "time": "2026-12-07T17:24:24+00:00"
+            "time": "2026-12-14T12:14:03+00:00"
         },
         {
             "name": "professionalweb/integration-hub-amocrm",
@@ -3868,7 +3868,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-code.git",
-                "reference": "03ad3105849a80c758c159e3a0fb519e666d0143"
+                "reference": "9f75e42c25a30789efec833b54957bb04844a07d"
             },
             "require": {
                 "laravel/framework": "^13.0",
@@ -3893,7 +3893,7 @@
                 "MIT"
             ],
             "description": "Sandboxed JavaScript and Python workflow steps",
-            "time": "2026-12-07T17:24:23+00:00"
+            "time": "2026-12-14T12:14:03+00:00"
         },
         {
             "name": "professionalweb/integration-hub-common",
@@ -3944,7 +3944,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-connections.git",
-                "reference": "65ae3da64d7c848ba0a86c4111898f9e14eb1de2"
+                "reference": "83c78361c85834045b363783ddfbfe577970baef"
             },
             "require": {
                 "ext-curl": "*",
@@ -3970,7 +3970,7 @@
                 "MIT"
             ],
             "description": "Owner-scoped external connections for Integration Hub",
-            "time": "2026-12-11T10:52:51+00:00"
+            "time": "2026-12-14T12:14:04+00:00"
         },
         {
             "name": "professionalweb/integration-hub-db",
@@ -4096,6 +4096,40 @@
             "time": "2026-12-11T10:52:51+00:00"
         },
         {
+            "name": "professionalweb/integration-hub-jira",
+            "version": "dev-develop",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-jira.git",
+                "reference": "0ed7daa6d3bfc629eef441c37c07424d7514e1be"
+            },
+            "require": {
+                "laravel/framework": "^13.0",
+                "php": ">=8.4",
+                "professionalweb/integration-hub-common": "dev-develop",
+                "professionalweb/integration-hub-connections": "dev-develop"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "professionalweb\\IntegrationHub\\Jira\\Providers\\JiraProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "professionalweb\\IntegrationHub\\Jira\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Jira escalation operations for Integration Hub workflows",
+            "time": "2026-12-14T12:14:04+00:00"
+        },
+        {
             "name": "professionalweb/integration-hub-mapper",
             "version": "dev-develop",
             "source": {
@@ -4174,6 +4208,42 @@
             "time": "2026-12-07T17:24:24+00:00"
         },
         {
+            "name": "professionalweb/integration-hub-mcp-server",
+            "version": "dev-develop",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:SergioMadness/integration-hub-mcp-server.git",
+                "reference": "7f51325cfb9b5f799ea269add523ec3b39257b72"
+            },
+            "require": {
+                "guzzlehttp/psr7": "^2.7",
+                "laravel/framework": "^13.0",
+                "mcp/sdk": "^0.10.0",
+                "php": ">=8.4",
+                "professionalweb/integration-hub-connections": "dev-develop",
+                "professionalweb/integration-hub-db": "dev-develop"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "professionalweb\\IntegrationHub\\McpServer\\McpServerProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "professionalweb\\IntegrationHub\\McpServer\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Personal Streamable HTTP MCP server for the Integration Hub workflow editor",
+            "time": "2026-12-14T12:14:05+00:00"
+        },
+        {
             "name": "professionalweb/integration-hub-messenger",
             "version": "dev-develop",
             "source": {
@@ -4224,7 +4294,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-send-data.git",
-                "reference": "0f090baffeff37c715b8a2ed4cfde559ad5f75c8"
+                "reference": "5dce475a8f5ff32ded5c53935cb798afb4a57ea7"
             },
             "require": {
                 "php": ">=8.4",
@@ -4260,7 +4330,7 @@
                 "proxy",
                 "send data"
             ],
-            "time": "2026-12-11T10:52:52+00:00"
+            "time": "2026-12-14T12:14:05+00:00"
         },
         {
             "name": "professionalweb/integration-hub-supervisor",
@@ -7768,6 +7838,82 @@
             ],
             "support": {
                 "source": "https://github.com/symfony/var-dumper/tree/v8.1.0"
+            },
+            "funding": [
+                {
+                    "url": "https://symfony.com/sponsor",
+                    "type": "custom"
+                },
+                {
+                    "url": "https://github.com/fabpot",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nicolas-grekas",
+                    "type": "github"
+                },
+                {
+                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
+                    "type": "tidelift"
+                }
+            ],
+            "time": "2026-05-29T05:06:50+00:00"
+        },
+        {
+            "name": "symfony/yaml",
+            "version": "v8.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/symfony/yaml.git",
+                "reference": "efb42bd2c6f4f3ccfd4683583449938b5fc146b0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/symfony/yaml/zipball/efb42bd2c6f4f3ccfd4683583449938b5fc146b0",
+                "reference": "efb42bd2c6f4f3ccfd4683583449938b5fc146b0",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.4.1",
+                "symfony/polyfill-ctype": "^1.8"
+            },
+            "conflict": {
+                "symfony/console": "<7.4"
+            },
+            "require-dev": {
+                "symfony/console": "^7.4|^8.0",
+                "yaml/yaml-test-suite": "*"
+            },
+            "bin": [
+                "Resources/bin/yaml-lint"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Symfony\\Component\\Yaml\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Fabien Potencier",
+                    "email": "fabien@symfony.com"
+                },
+                {
+                    "name": "Symfony Community",
+                    "homepage": "https://symfony.com/contributors"
+                }
+            ],
+            "description": "Loads and dumps YAML files",
+            "homepage": "https://symfony.com",
+            "support": {
+                "source": "https://github.com/symfony/yaml/tree/v8.1.0"
             },
             "funding": [
                 {
@@ -11328,82 +11474,6 @@
             "time": "2024-10-20T05:08:20+00:00"
         },
         {
-            "name": "symfony/yaml",
-            "version": "v8.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/symfony/yaml.git",
-                "reference": "efb42bd2c6f4f3ccfd4683583449938b5fc146b0"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/efb42bd2c6f4f3ccfd4683583449938b5fc146b0",
-                "reference": "efb42bd2c6f4f3ccfd4683583449938b5fc146b0",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.4.1",
-                "symfony/polyfill-ctype": "^1.8"
-            },
-            "conflict": {
-                "symfony/console": "<7.4"
-            },
-            "require-dev": {
-                "symfony/console": "^7.4|^8.0",
-                "yaml/yaml-test-suite": "*"
-            },
-            "bin": [
-                "Resources/bin/yaml-lint"
-            ],
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Symfony\\Component\\Yaml\\": ""
-                },
-                "exclude-from-classmap": [
-                    "/Tests/"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Fabien Potencier",
-                    "email": "fabien@symfony.com"
-                },
-                {
-                    "name": "Symfony Community",
-                    "homepage": "https://symfony.com/contributors"
-                }
-            ],
-            "description": "Loads and dumps YAML files",
-            "homepage": "https://symfony.com",
-            "support": {
-                "source": "https://github.com/symfony/yaml/tree/v8.1.0"
-            },
-            "funding": [
-                {
-                    "url": "https://symfony.com/sponsor",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://github.com/fabpot",
-                    "type": "github"
-                },
-                {
-                    "url": "https://github.com/nicolas-grekas",
-                    "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2026-05-29T05:06:50+00:00"
-        },
-        {
             "name": "ta-tikoma/phpunit-architecture-test",
             "version": "0.8.7",
             "source": {
@@ -11525,8 +11595,10 @@
         "professionalweb/integration-hub-db": 20,
         "professionalweb/integration-hub-default-values": 20,
         "professionalweb/integration-hub-google-docs": 20,
+        "professionalweb/integration-hub-jira": 20,
         "professionalweb/integration-hub-mapper": 20,
         "professionalweb/integration-hub-mcp": 20,
+        "professionalweb/integration-hub-mcp-server": 20,
         "professionalweb/integration-hub-messenger": 20,
         "professionalweb/integration-hub-send-data": 20,
         "professionalweb/integration-hub-supervisor": 20,

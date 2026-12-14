@@ -1,0 +1,124 @@
+---
+- name: Check the server before installing Docker
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Debian'
+      - ansible_facts.distribution_major_version == '13'
+      - ansible_facts.service_mgr == 'systemd'
+      - ansible_facts.architecture in ['x86_64', 'aarch64']
+
+- name: Check SSE4.2 for the AI module
+  ansible.builtin.command: grep -qw sse4_2 /proc/cpuinfo
+  when: ansible_facts.architecture == 'x86_64' and 'ai' in bundle.modules
+  changed_when: false
+
+- name: Check the TLS files before touching the running release
+  ansible.builtin.command:
+    argv: [test, -s, "{{ item }}"]
+  loop: "{{ [ihub_tls_certificate, ihub_tls_key] if ihub_tls else [] }}"
+  changed_when: false
+
+- name: Detect an existing Docker installation
+  ansible.builtin.command: docker --version
+  register: docker_version
+  failed_when: false
+  changed_when: false
+
+- name: Install deployment prerequisites and Docker on a clean host
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    name: "{{ ['ca-certificates', 'python3-yaml'] + (['docker.io', 'docker-compose', 'docker-buildx'] if docker_version.rc != 0 else []) }}"
+
+- name: Enable the Docker daemon
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Check Docker Compose and the BuildKit builder
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - docker compose version
+    - docker buildx version
+    - docker info --format json
+  changed_when: false
+
+- name: Create the persistent state and release directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ ihub_root }}/compose"
+    - "{{ ihub_state }}"
+    - "{{ ihub_state }}/releases"
+    - "{{ ihub_release }}"
+
+- name: Unpack the Docker contexts outside the active release
+  ansible.builtin.unarchive:
+    src: "{{ bundle_file.path }}"
+    dest: "{{ ihub_release }}"
+    creates: "{{ ihub_release }}/.extracted"
+
+- name: Record successful extraction
+  ansible.builtin.copy:
+    dest: "{{ ihub_release }}/.extracted"
+    content: "{{ bundle.sha256 }}"
+    mode: "0600"
+
+- name: Write application settings outside all Docker build contexts
+  ansible.builtin.template:
+    src: runtime.env.j2
+    dest: "{{ ihub_state }}/runtime.env"
+    mode: "0600"
+  no_log: true
+
+- name: Build images, run migrations, refresh the catalog and start healthy services
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - "{{ ihub_release }}/ihub"
+      - up
+      - --prepared
+      - "{{ bundle.sha256 }}"
+      - --state-dir
+      - "{{ ihub_root }}/compose"
+      - --project
+      - "{{ ihub_project }}"
+    chdir: "{{ ihub_release }}"
+  environment:
+    DOCKER_BUILDKIT: "1"
+    COMPOSER_AUTH: "{{ lookup('ansible.builtin.env', 'COMPOSER_AUTH') }}"
+  no_log: "{{ lookup('ansible.builtin.env', 'COMPOSER_AUTH') | length > 0 }}"
+
+- name: Check the gateway, panel and MCP endpoints
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ihub_port }}{{ item.path }}"
+    method: "{{ item.method | default('GET') }}"
+    headers:
+      Host: "{{ item.host }}"
+    follow_redirects: none
+    use_proxy: false
+    status_code: "{{ item.status | default(200) }}"
+  loop:
+    - { host: "{{ ihub_domain }}", path: /up }
+    - { host: "{{ ihub_domain }}", path: / }
+    - { host: "cp.{{ ihub_domain }}", path: /login }
+    - { host: "{{ ihub_domain }}", path: /.well-known/oauth-protected-resource/api/mcp, module: mcp-server }
+    - { host: "{{ ihub_domain }}", path: /api/mcp, method: POST, status: 401, module: mcp-server }
+  when: item.module is not defined or item.module in bundle.modules
+  register: probe
+  until: probe is successful
+  retries: 5
+  delay: 2
+  changed_when: false
+
+- name: Keep the deployed management CLI available for status and rollback
+  ansible.builtin.file:
+    state: link
+    src: "{{ ihub_release }}"
+    dest: "{{ ihub_state }}/current"

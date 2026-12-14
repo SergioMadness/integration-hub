@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Workflows\ModuleRouting;
+use App\Workflows\StepFailure;
 use App\Workflows\WorkflowModule;
 use DomainException;
 use Illuminate\Bus\Queueable;
@@ -62,7 +63,8 @@ class RunModuleStep implements ShouldBeEncrypted, ShouldQueue
             if (! $exception instanceof DomainException) {
                 report($exception);
             }
-            $reply = ['error' => $exception instanceof DomainException ? $exception->getMessage() : 'Модуль вернул ошибку. Проверьте настройки и входные данные.'];
+            $failure = StepFailure::from($exception);
+            $reply = ['error' => $failure->getMessage(), 'failure' => $failure->output];
         }
 
         Cache::put($this->replyKey(), Crypt::encrypt($reply), $this->retention());

@@ -67,3 +67,10 @@ class TopologyTest(unittest.TestCase):
     def test_https_origin_is_preserved_by_the_gateway(self):
         plan = self.config("modules: [messenger]\nurl: https://example.test")
         self.assertIn("fastcgi_param HTTPS on;", nginx(plan))
+
+    def test_mcp_discovery_reaches_the_hub_before_hidden_files_are_denied(self):
+        plan = self.config("modules: [mcp-server]")
+        self.assertIn("mcp-server", build_sets(plan)[1]["hub"])
+        config = nginx(plan)
+        self.assertLess(config.index(r"^/\.well-known/(oauth-authorization-server|oauth-protected-resource(/api/mcp)?)$"),
+                        config.index(r"location ~ /\."))

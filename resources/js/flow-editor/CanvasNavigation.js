@@ -110,14 +110,25 @@ export class CanvasNavigation {
         this.centerOn(point, x, y);
     }
 
-    fit() {
+    fit(focus = null) {
         if (!this.bounds) { return; }
         const {left, top, right, bottom} = this.bounds;
         const width = this.viewport.clientWidth;
         const height = Math.max(this.viewport.clientHeight / 2, this.viewport.clientHeight - this.map.parentElement.offsetHeight - 20);
-        this.scale = Math.min(1, Math.max(1, width - 48) / (right - left), Math.max(1, height - 48) / (bottom - top));
+        const availableWidth = Math.max(1, width - 48), availableHeight = Math.max(1, height - 48);
+        const fitScale = Math.min(1, availableWidth / (right - left), availableHeight / (bottom - top));
+        // Keep large layouts readable. The explicit overview button still fits all nodes.
+        this.scale = focus ? Math.max(0.55, fitScale) : fitScale;
+        const center = (start, end, available, point) => {
+            const radius = available / this.scale / 2;
+            if (!focus || end - start <= radius * 2) { return (start + end) / 2; }
+            return Math.max(start + radius, Math.min(point, end - radius));
+        };
         this.layout();
-        this.centerOn({x:(left + right) / 2, y:(top + bottom) / 2}, width / 2, height / 2);
+        this.centerOn({
+            x:center(left, right, availableWidth, focus?.x),
+            y:center(top, bottom, availableHeight, focus?.y),
+        }, width / 2, height / 2);
     }
 
     renderGraph(nodes, paths, edgeBounds) {

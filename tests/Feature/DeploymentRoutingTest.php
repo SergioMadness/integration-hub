@@ -199,3 +199,25 @@ test('expired conveyor executions record an outcome and reject a delayed worker'
         ->and($stored->processing_info['process_response'][$configId]['response'])->toContain('не подтвердил результат')
         ->and($deliveries->claim($event))->toBeFalse();
 });
+
+test('a failed published conveyor step picks the error edge and carries its HTTP response', function () {
+    $this->actingAs(User::factory()->create());
+    $nodes = [
+        'first' => ['id' => 'first', 'subsystem' => 'start', 'next' => ['call']],
+        'call' => ['id' => 'call', 'subsystem' => 'send-data', 'next' => ['ok', 'recover'], 'condition' => [['operation' => 'on-error', 'result' => ['recover']]]],
+        'ok' => ['id' => 'ok', 'subsystem' => 'condition'],
+        'recover' => ['id' => 'recover', 'subsystem' => 'condition'],
+    ];
+    $this->post(route('flows.store'), ['name' => 'Recovery', 'is_active' => true, 'flow_data' => json_encode($nodes)])->assertSessionHasNoErrors();
+    $flow = Flow::sole();
+    $event = deploymentRequest('failure');
+    $event->setStatus(EventData::STATUS_QUEUE)->setCurrentStep($flow->id, 'first')->save();
+    $deliveries = app(ConveyorDeliveries::class);
+    $supervisor = new DeploymentSupervisor(Mockery::mock(Supervisor::class), $deliveries);
+    $options = $supervisor->nextProcess($event);
+    expect($options->id)->toBe($flow->data['call']['subsystem']);
+    $event->setData(['status_code' => 422, 'body' => '{"error":"missing field"}', 'error_message' => 'HTTP 422']);
+    $nextEvent = $supervisor->processResponse(new ProcessResponse($event, $options->id, false, 'HTTP 422'));
+    expect($nextEvent->getData()['call']['status_code'])->toBe(422)
+        ->and($supervisor->nextProcess($nextEvent)->id)->toBe($flow->data['recover']['subsystem']);
+});

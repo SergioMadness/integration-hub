@@ -1,0 +1,34 @@
+# Run from ihub.local on Linux/WSL with Python 3.11+, Git, PyYAML and ansible-core 2.16+.
+#   mkdir -p .ihub
+#   cp scripts/ansible/inventory.example.yml .ihub/inventory.yml
+#   ansible-playbook -i .ihub/inventory.yml scripts/ansible/site.yml --check
+#   ansible-playbook -i .ihub/inventory.yml scripts/ansible/site.yml
+# Debian 13, systemd, Python 3 and sudo. Docker, Compose and Buildx are installed
+# on a clean server. Install both plugins yourself if managing Docker separately.
+# The controller needs the sibling repositories at the locked Git revisions and
+# a Composer cache, IHUB_DEPENDENCY_MIRRORS or COMPOSER_AUTH for private SDKs.
+# Back up /srv/ihub/compose/ihub/ and the PostgreSQL and storage volumes.
+#   sudo python3 /srv/ihub/compose/ihub/current/ihub status --state-dir /srv/ihub/compose
+#   sudo python3 /srv/ihub/compose/ihub/current/ihub rollback --state-dir /srv/ihub/compose
+# Rollback switches images, it does not reverse database migrations.
+ihub:
+  hosts:
+    production:
+      ansible_host: 192.0.2.10
+      ansible_user: debian
+      ihub_domain: example.org
+      # Defaults to deployment.yaml (all modules). Module code uses privileged
+      # Docker-in-Docker. Choose a topology without code if this is unavailable.
+      # ihub_topology: "{{ playbook_dir }}/../../deployment.split.yaml"
+      # Proxy both example.org and cp.example.org to 127.0.0.1:8080 over HTTP,
+      # preserving Host and terminating HTTPS upstream. To expose 80/443 directly
+      # instead, set both paths to an existing certificate covering both names.
+      # ihub_port: 8080
+      # ihub_tls_certificate: /etc/letsencrypt/live/example.org/fullchain.pem
+      # ihub_tls_key: /etc/letsencrypt/live/example.org/privkey.pem
+      # Use Ansible Vault (-e @vault.yml) for integration secrets.
+      # ihub_environment:
+      #   MAIL_MAILER: smtp
+      #   MAIL_HOST: smtp.example.org
+      #   MAIL_PORT: "587"
+      #   ANTHROPIC_API_KEY: "{{ vault_anthropic_api_key }}"

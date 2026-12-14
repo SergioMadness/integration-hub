@@ -44,10 +44,18 @@ test('the conveyor listener returns sandbox output to the supervisor', function 
 });
 
 test('an unavailable Docker image stops execution before starting an interpreter', function () {
+    config(['ihub-code.socket' => null]);
     Process::fake(fn () => Process::result(exitCode: 125));
     expect(fn () => app(Sandbox::class)->run(['code' => 'return 1'], []))->toThrow(DomainException::class, 'Проверьте Docker');
     Process::assertDidntRun(fn (PendingProcess $process): bool => $process->command[1] === 'exec');
     Process::assertRan(fn (PendingProcess $process): bool => $process->command[1] === 'rm');
+});
+
+test('an unavailable code socket fails without switching to another runtime', function () {
+    config(['ihub-code.socket' => sys_get_temp_dir().'/ihub-missing-'.bin2hex(random_bytes(8)).'.sock']);
+    Process::fake();
+    expect(fn () => app(Sandbox::class)->run(['code' => 'return 1'], []))->toThrow(DomainException::class, 'ihub-code.socket');
+    Process::assertNothingRan();
 });
 
 test('code runs in preview and after saving with mapped inputs and outputs', function (string $language, string $code) {
@@ -67,7 +75,7 @@ test('code runs in preview and after saving with mapped inputs and outputs', fun
 })->with([
     ['javascript', "console.log('отладка');\nreturn {total: input.unit * 2};"],
     ['python', "print('отладка')\nreturn {'total': input['unit'] * 2}"],
-])->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires the local sandbox Docker images');
+])->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires a running code sandbox');
 
 test('sandbox failures stop the step', function (string $code, string $message) {
     expect(fn () => app(Sandbox::class)->run(['code' => $code], []))->toThrow(DomainException::class, $message);
@@ -75,7 +83,7 @@ test('sandbox failures stop the step', function (string $code, string $message) 
     ["throw new Error('wrong input');", 'wrong input'],
     ["return 'x'.repeat(70000);", '64 КиБ'],
     ['while (true) {}', '5 секунд'],
-])->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires the local sandbox Docker images');
+])->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires a running code sandbox');
 
 test('a code step preserves JSON shapes between languages', function () {
     $nodes = [
@@ -86,7 +94,7 @@ test('a code step preserves JSON shapes between languages', function () {
     ];
     $this->actingAs(User::factory()->create())->postJson(route('flows.preview'), ['nodes' => $nodes, 'input' => []])
         ->assertOk()->assertJsonPath('output.result', ['dict', 'list', 'dict', 'NoneType']);
-})->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires the local sandbox Docker images');
+})->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires a running code sandbox');
 
 test('the runtime has an unprivileged user, read-only root and loopback network only', function () {
     $code = <<<'PYTHON'
@@ -98,6 +106,10 @@ return {
     "app_key_present": "APP_KEY" in os.environ,
 }
 PYTHON;
-    expect(app(Sandbox::class)->run(['language' => 'python', 'code' => $code], [])['result'])
-        ->toBe(['uid' => 65534, 'root_readonly' => true, 'interfaces' => ['lo'], 'app_key_present' => false]);
-})->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires the local sandbox Docker images');
+    $result = app(Sandbox::class)->run(['language' => 'python', 'code' => $code], [])['result'];
+    expect($result['uid'])->toBeGreaterThan(0);
+    if (config('ihub-code.socket') === null) {
+        expect($result['uid'])->toBe(65534);
+    }
+    expect($result)->toMatchArray(['root_readonly' => true, 'interfaces' => ['lo'], 'app_key_present' => false]);
+})->skip(fn () => ! env('IHUB_TEST_SANDBOX'), 'Requires a running code sandbox');

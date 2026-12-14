@@ -3,7 +3,9 @@
 namespace App\Workflows;
 
 use Illuminate\Support\Facades\DB;
+use professionalweb\IntegrationHub\IntegrationHubCommon\Events\NewRequest;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
+use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
 
 class ConveyorDeliveries
@@ -47,6 +49,26 @@ class ConveyorDeliveries
             });
     }
 
+    public function continueAfterFailure(Request $request, string $processId, string $message, array $output = []): bool
+    {
+        $step = $request->getNextStep();
+        $flow = Flow::find($request->processing_info['next_flow'] ?? $request->getCurrentFlow());
+        $node = $flow?->data[$step] ?? [];
+        if (! isset($node['_auto_mapping']) || WorkflowGraph::errorTarget($node) === null) {
+            return false;
+        }
+        $body = $request->getData();
+        $body[$step] = [
+            'status_code' => $output['status_code'] ?? 0,
+            'body' => isset($output['error_message']) ? ($output['body'] ?? '') : '',
+            'error_message' => $message,
+        ];
+        $request->setData($body)->setProcessResponse($processId, $message, false)->dropAttempts()->move();
+        $request->setArrayItem('processing_info', 'handled_error_step', $step)->save();
+
+        return true;
+    }
+
     public function fail(string $id, string $requestId, ?string $reason = null): void
     {
         DB::transaction(function () use ($id, $requestId, $reason): void {
@@ -62,6 +84,11 @@ class ConveyorDeliveries
             $message = $reason ?? ($step->started
                 ? 'Исполнитель принял задание, но не подтвердил результат. Проверьте результат операции перед повторным запуском.'
                 : 'Истекло время ожидания исполнителя.');
+            if ($this->continueAfterFailure($request, $step->process_id, $message)) {
+                DB::afterCommit(fn () => event(new NewRequest($request)));
+
+                return;
+            }
             $request->setProcessResponse($step->process_id, $message, false)->stopPropagation()->setStatus(EventData::STATUS_FAILED);
             $request->save();
         });

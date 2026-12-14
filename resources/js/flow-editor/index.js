@@ -4,6 +4,8 @@ export async function initFlowEditor() {
     const form = document.getElementById('workflow-form');
     if (!form) { return; }
     const dataInput = document.getElementById('flow-data');
+    const schedule = () => [form.elements.schedule_cron?.value, form.elements.schedule_timezone?.value].join('|');
+    const initialSchedule = schedule();
     const palette = document.getElementById('palette');
     const status = document.getElementById('editor-status');
     const editor = new FlowEditor(document.getElementById('flow-canvas'), document.getElementById('flow-svg'), {
@@ -12,9 +14,37 @@ export async function initFlowEditor() {
     window.flowEditor = editor;
     if (!form.dataset.nodeStatistics) { editor.setNodeStatistics({}); }
     const save = document.getElementById('workflow-save');
+    const publish = document.getElementById('workflow-publish');
+    const source = form.elements.source_version;
+    const replace = form.elements.replace_draft;
+    const restore = document.getElementById('workflow-restore');
+    let initialGraph;
+    function edited(graph) {
+        const fields = form.querySelectorAll('input[name=name], input[type=checkbox][name]');
+        return form.hasAttribute('data-unsaved') || graph !== initialGraph || schedule() !== initialSchedule
+            || [...fields].some(field => field.type === 'checkbox'
+                ? field.checked !== field.defaultChecked : field.value !== field.defaultValue);
+    }
     form.addEventListener('submit', (event) => {
         if (save.disabled) { event.preventDefault(); return; }
-        dataInput.value = JSON.stringify(editor.exportData());
+        const graph = JSON.stringify(editor.exportData());
+        const publishing = event.submitter === publish;
+        if (source && publishing && !edited(graph)) {
+            event.preventDefault();
+            if (restore) { restore.requestSubmit(); }
+            else { editor.status('Эта версия уже опубликована.'); }
+            return;
+        }
+        if (replace) {
+            const action = publishing ? 'Опубликовать изменения и удалить текущий черновик?'
+                : 'Заменить текущий черновик изменениями из версии ' + source.value + '?';
+            if (!window.confirm(action + ' Восстановить черновик будет нельзя.')) {
+                event.preventDefault();
+                return;
+            }
+            replace.value = '1';
+        }
+        dataInput.value = graph;
     });
     try {
         const response = await fetch(form.dataset.catalog, {headers: {Accept: 'application/json'}});
@@ -22,31 +52,24 @@ export async function initFlowEditor() {
         const operations = await response.json();
         editor.setSubsystems(operations);
         editor.importData(JSON.parse(dataInput.value));
-        const picker = document.getElementById('workflow-template-picker');
-        if (picker) {
-            const initialGraph = JSON.stringify(editor.exportData());
-            picker.addEventListener('click', event => {
-                if (!event.target.closest('a') || event.ctrlKey || event.metaKey || event.shiftKey) { return; }
-                const fields = form.querySelectorAll('input[name=name], input[type=checkbox]');
-                const edited = [...fields].some(field => field.type === 'checkbox'
-                    ? field.checked !== field.defaultChecked : field.value !== field.defaultValue);
-                if ((edited || picker.dataset.restored === '1' || JSON.stringify(editor.exportData()) !== initialGraph)
-                    && !window.confirm('Заменить текущую схему? Несохранённые изменения будут потеряны.')) {
+        initialGraph = JSON.stringify(editor.exportData());
+        for (const link of document.querySelectorAll('#workflow-template-picker a, [data-version-link]')) {
+            link.addEventListener('click', event => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey) { return; }
+                if (edited(JSON.stringify(editor.exportData()))
+                    && !window.confirm('Несохранённые изменения будут потеряны. Продолжить?')) {
                     event.preventDefault();
                 }
             });
         }
         renderPalette(editor, palette, operations);
         save.disabled = false;
-        const publish = document.getElementById('workflow-publish');
         if (publish) { publish.disabled = false; }
         const requestedId = new URLSearchParams(window.location.search).get('node');
         if (requestedId) {
             if (editor.nodes.has(requestedId)) {
-                const element = editor.element(requestedId);
-                editor.selectNode(requestedId);
-                editor.navigation.centerOn({x: element.offsetLeft + element.offsetWidth / 2, y: element.offsetTop + element.offsetHeight / 2});
-                element.focus({preventScroll: true});
+                editor.focusNode(requestedId);
+                editor.element(requestedId).focus({preventScroll: true});
             } else {
                 editor.status('Этого узла уже нет в сохранённой схеме.');
             }

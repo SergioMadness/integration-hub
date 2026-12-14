@@ -29,7 +29,7 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
-def package_selection(workspace, modules, *, rabbitmq=False):
+def package_selection(workspace, modules, *, rabbitmq=False, module_root=None):
     """Resolve local modules and find the locked external dependency closure."""
     workspace = Path(workspace)
     host = read_json(workspace / "ihub.local/composer.json")
@@ -49,7 +49,7 @@ def package_selection(workspace, modules, *, rabbitmq=False):
 
     local = {}
     by_directory = {}
-    for manifest in sorted(workspace.glob("integration-hub-*/composer.json")):
+    for manifest in sorted((module_root or workspace).glob("integration-hub-*/composer.json")):
         package = read_json(manifest)
         name = package["name"]
         available[name] = dict(package, version="dev-develop")
@@ -170,9 +170,9 @@ def stage_cached_dist(package, destination):
     return False
 
 
-def stage_packages(workspace, destination, modules, *, rabbitmq=False):
+def stage_packages(workspace, destination, modules, *, rabbitmq=False, module_root=None):
     host, requirements, selected, local, lock_dirs, extensions = package_selection(
-        workspace, modules, rabbitmq=rabbitmq
+        workspace, modules, rabbitmq=rabbitmq, module_root=module_root
     )
     destination = Path(destination)
     repository = destination / "deployment-packages"

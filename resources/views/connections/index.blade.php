@@ -2,8 +2,11 @@
 
 @section('content')
 <div class="mx-auto max-w-4xl p-6">
-    <header class="mb-6 flex items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold">Подключения</h1>
+    <header class="mb-6 flex flex-wrap items-center gap-3">
+        <h1 class="flex-1 text-xl font-semibold">Подключения</h1>
+        @if(Route::has('mcp-tokens.index'))
+            <a class="wf-secondary" href="{{ route('mcp-tokens.index') }}">MCP-сервер</a>
+        @endif
         <a class="wf-primary" href="{{ route('connections.create') }}">Добавить подключение</a>
     </header>
     <div class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">

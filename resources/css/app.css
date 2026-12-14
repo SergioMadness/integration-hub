@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/professionalweb/integration-hub-mcp-server/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
@@ -51,6 +52,10 @@
 .wf-node.is-connecting { @apply ring-2 ring-amber-500; }
 .wf-node[data-run=success] { @apply bg-emerald-50; }
 .wf-node[data-run=failed] { @apply bg-rose-50; }
+.wf-node[data-run=running] { @apply z-1 border-indigo-600 bg-indigo-50 ring-4 ring-indigo-500; }
+.wf-node[data-run=interrupted] { @apply bg-amber-50; }
+[data-testing] .wf-node { @apply cursor-pointer; }
+[data-testing] :is(.node-del, .node-connect, .wf-condition-badge) { visibility: hidden; }
 .wf-node-header { @apply flex items-start justify-between gap-1 text-sm; }
 .wf-node-module { @apply mb-1 block text-xs font-medium leading-tight text-indigo-700; }
 .wf-node small { @apply my-1 block truncate font-mono text-xs text-slate-500; }

@@ -1,0 +1,12 @@
+[Unit]
+Description=Integration Hub code execution socket
+
+[Socket]
+ListenStream=/run/ihub-code.sock
+SocketUser=ihub
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

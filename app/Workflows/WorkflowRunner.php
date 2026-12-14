@@ -3,6 +3,7 @@
 namespace App\Workflows;
 
 use App\Billing\UsageMeter;
+use Closure;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -29,10 +30,19 @@ class WorkflowRunner
         $ancestors = Context::getHidden('workflow_ancestors', []);
         // Snapshot the saved definition and reserve the run before calling any external services.
         $reservation = DB::transaction(function () use ($flows, $input, $source, $ancestors, $delivery): array {
-            $flow = ($delivery ? $flows->lockForUpdate() : $flows->sharedLock())->firstOrFail();
+            if ($source === 'schedule') {
+                // Recheck the pending minute under the publication lock, before charging for the run.
+                $flow = $flows->lockForUpdate()->first();
+                if (! $flow) {
+                    return ['result' => ['status' => 'skipped']];
+                }
+                DB::table('flow')->where('id', $flow->id)->update(['last_scheduled_at' => now('UTC')->startOfMinute()]);
+            } else {
+                $flow = ($delivery ? $flows->lockForUpdate() : $flows->sharedLock())->firstOrFail();
+            }
             $existing = $delivery?->existing($flow->id);
             if ($existing !== null) {
-                return ['existing' => $existing];
+                return ['result' => $existing];
             }
             abort_unless($flow->is_active, 409, 'Активируйте процесс перед запуском.');
             if (in_array($flow->id, $ancestors, true)) {
@@ -50,8 +60,8 @@ class WorkflowRunner
 
             return [$flow, $graph, $meter, $conversation];
         });
-        if (isset($reservation['existing'])) {
-            return $reservation['existing'];
+        if (isset($reservation['result'])) {
+            return $reservation['result'];
         }
         [$flow, $graph, $meter, $conversation] = $reservation;
         $execute = function () use ($flow, $graph, $meter, $conversation, $input, $ancestors, $delivery): array {
@@ -77,7 +87,8 @@ class WorkflowRunner
 
     private function finishRun(UsageMeter $meter, array $result, ?WebhookDelivery $delivery, ?ConversationContext $conversation = null): array
     {
-        $route = array_map(fn (array $step): array => Arr::only($step, ['id', 'error', 'child_run_id']), $result['steps']);
+        $route = array_map(fn (array $step): array => Arr::only($step, ['id', 'error', 'child_run_id', 'handled'])
+            + (isset($step['audit']) ? ['audit' => Crypt::encrypt($step['audit'])] : []), $result['steps']);
         DB::transaction(function () use ($meter, $result, $route, $delivery, $conversation): void {
             if ($result['status'] === 'success') {
                 $conversation?->commit();
@@ -93,7 +104,7 @@ class WorkflowRunner
         return ['run_id' => $meter->id] + $result;
     }
 
-    public function run(WorkflowGraph $graph, array $input, bool $preview, array $samples, bool $canCallIntegrations, ?UsageMeter $meter = null, ?ConversationContext $conversation = null): array
+    public function run(WorkflowGraph $graph, array $input, bool $preview, array $samples, bool $canCallIntegrations, ?UsageMeter $meter = null, ?ConversationContext $conversation = null, ?Closure $onStep = null): array
     {
         $context = ['original' => $input];
         $trace = [];
@@ -107,9 +118,11 @@ class WorkflowRunner
             if ($runId !== null) {
                 DB::table('workflow_node_visits')->insert(['run_id' => $runId, 'node_id' => $id, 'started_at' => now()]);
             }
+            $executing = false;
             try {
                 $payload = $this->mapInput($node['_mapping'] ?? [], $context, $output);
                 $step['input'] = $payload;
+                $onStep?->__invoke(['type' => 'started', 'step' => $step]);
                 $meter?->step();
                 $type = $node['subsystem'];
                 $options = $node['_process_options'] ?? [];
@@ -120,18 +133,30 @@ class WorkflowRunner
                 $config->owner_id = Context::getHidden('workflow_owner');
                 if (in_array($type, ['start', 'condition'], true)) {
                     $output = $payload;
+                } elseif ($type === 'workflow-audit') {
+                    $step['audit'] = $payload['record'] ?? [];
+                    $output = $payload;
                 } elseif (in_array($type, [ConversationContext::READ, ConversationContext::SAVE], true)) {
                     $conversation ??= new ConversationContext;
                     $output = $conversation->apply($type, $payload);
-                } elseif (in_array($type, ['default-values', 'mapper', 'execute-code'], true)) {
+                    if (! $preview && $type === ConversationContext::SAVE && ($options['checkpoint'] ?? false) === true) {
+                        $conversation->commit();
+                    }
+                } elseif (in_array($type, ['set-fields', 'default-values', 'mapper', 'execute-code'], true)) {
+                    $executing = true;
                     $output = $this->routing->execute($config, $payload, $runId, $id);
                 } elseif ($preview) {
                     if (! is_array($samples[$id] ?? null)) {
                         throw new DomainException("Задайте тестовый ответ для блока «{$id}».");
                     }
+                    $executing = true;
                     $output = $samples[$id];
+                    if (isset($output['_simulate_error']) && $output['_simulate_error'] === true) {
+                        throw new StepFailure(['status_code' => (int) ($output['status_code'] ?? 0), 'body' => $output['body'] ?? '', 'error_message' => (string) ($output['error_message'] ?? 'Ошибка тестового ответа.')]);
+                    }
                     $step['simulated'] = true;
                 } elseif ($type === 'run-workflow') {
+                    $executing = true;
                     $child = $this->runChild($config->getOptions()['flow_id'], $payload);
                     $step['child_run_id'] = $child['run_id'];
                     $output = $this->completedChildOutput($child);
@@ -139,15 +164,22 @@ class WorkflowRunner
                     if (! $canCallIntegrations && ! WorkflowIntegrationAccess::allowsLiveDispatch($type, $config->getOptions())) {
                         throw new DomainException('Для выполнения этого блока требуется допуск оператора установки.');
                     }
+                    $executing = true;
                     $output = $this->routing->execute($config, $payload, $runId, $id);
                 }
+                $executing = false;
+                $context[$id] = $output;
+                $step += ['output' => $output, 'next' => $graph->next($id, $context)];
             } catch (Throwable $exception) {
                 if (! $exception instanceof DomainException) {
                     report($exception);
                 }
-                $trace[] = $step + ['error' => $exception instanceof DomainException ? $exception->getMessage() : 'Модуль вернул ошибку. Проверьте настройки и входные данные.'];
-
-                return ['status' => 'failed', 'steps' => $trace];
+                $failure = StepFailure::from($exception);
+                $step['error'] = $failure->getMessage();
+                if ($executing && ($target = WorkflowGraph::errorTarget($node)) !== null) {
+                    $output = $context[$id] = $failure->output;
+                    $step += ['next' => $target, 'output' => $output, 'handled' => true];
+                }
             } finally {
                 if ($runId !== null) {
                     DB::table('workflow_node_visits')->where('run_id', $runId)->where('node_id', $id)
@@ -155,10 +187,12 @@ class WorkflowRunner
                 }
             }
 
-            $context[$id] = $output;
-            $next = $graph->next($id, $context);
-            $trace[] = $step + ['output' => $output, 'next' => $next];
-            $id = $next;
+            $trace[] = $step;
+            $onStep?->__invoke(['type' => 'finished', 'step' => $step]);
+            if (isset($step['error']) && empty($step['handled'])) {
+                return ['status' => 'failed', 'steps' => $trace];
+            }
+            $id = $step['next'];
         }
 
         return ['status' => 'success', 'steps' => $trace, 'output' => $output];

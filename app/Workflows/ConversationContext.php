@@ -129,6 +129,7 @@ class ConversationContext
                 'state' => Crypt::encryptString(json_encode($this->state, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)),
                 'created_at' => now(), 'updated_at' => now(),
             ], ['id'], ['state', 'updated_at']);
+            $this->changed = false;
         }
     }
 }

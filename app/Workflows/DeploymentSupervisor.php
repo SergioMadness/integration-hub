@@ -42,6 +42,9 @@ class DeploymentSupervisor implements Supervisor
         $current = $request->getCurrentStep();
         $body = $request->getData();
         $next = $current === '' ? $head : WorkflowGraph::successor($flow->data[$current], $body);
+        if ($current !== '' && ($request->processing_info['handled_error_step'] ?? null) === $current) {
+            $next = WorkflowGraph::errorTarget($flow->data[$current]) ?? $next;
+        }
         $request->setNextStep($flow->id, $next ?? '');
         if ($next === null) {
             $request->setStatus(EventData::STATUS_SUCCESS)->save();
@@ -76,6 +79,12 @@ class DeploymentSupervisor implements Supervisor
             $stored = Request::lockForUpdate()->findOrFail($event->getId());
             if ($stored->getStatus() !== EventData::STATUS_QUEUE || ConveyorDeliveries::id($stored) !== ConveyorDeliveries::id($event)
                 || ! $this->deliveries->complete($event, $response->getProcessId())) {
+                return $stored;
+            }
+
+            if (! $response->isSucceed() && $this->deliveries->continueAfterFailure(
+                $stored, $response->getProcessId(), (string) $response->getProcessResponse(), $event->getData(),
+            )) {
                 return $stored;
             }
 

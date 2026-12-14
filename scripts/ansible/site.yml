@@ -1,0 +1,83 @@
+---
+- name: Deploy Integration Hub with Docker Compose
+  hosts: ihub
+  become: true
+  serial: 1
+  vars:
+    ihub_root: /srv/ihub
+    ihub_project: ihub
+    ihub_state: "{{ ihub_root }}/compose/{{ ihub_project }}"
+    ihub_port: 8080
+    ihub_topology: "{{ playbook_dir }}/../../deployment.yaml"
+    ihub_tls: "{{ ihub_tls_certificate is defined }}"
+
+  tasks:
+    - name: Validate the public origin and deployment settings
+      ansible.builtin.assert:
+        that:
+          - ihub_domain is match('^(?:[a-z0-9][a-z0-9-]*\.)+[a-z0-9-]+$')
+          - ihub_root is match('^/[a-zA-Z0-9_/-]+$')
+          - ihub_project is match('^[a-z][a-z0-9-]*$')
+          - (ihub_tls_certificate is defined) == (ihub_tls_key is defined)
+          - ihub_port | int >= 1024 and ihub_port | int <= 65535
+
+    - name: Keep Docker, Laravel and database settings under Compose control
+      ansible.builtin.assert:
+        that:
+          - item.key is match('^[A-Z][A-Z0-9_]*$')
+          - item.value is string
+          - item.key is not match('^(APP_|DB_|QUEUE_|CACHE_|SESSION_|COMPOSE_|DOCKER_|COMPOSER_|IHUB_(HUB|APPLICATION|DEPLOYMENT|OPERATIONS|CODE_SOCKET|CATALOG_PATH)$|NEW_EVENT_|SUPERVISOR_|CLAUDE_CODE_BINARY$)')
+        quiet: true
+      loop: "{{ ihub_environment | default({}) | dict2items }}"
+      no_log: true
+
+    - name: Allocate a temporary Docker build archive on the controller
+      ansible.builtin.tempfile:
+        suffix: .tar
+      delegate_to: localhost
+      become: false
+      register: bundle_file
+      changed_when: false
+      check_mode: false
+
+    - name: Prepare and deliver the Docker release
+      block:
+        - name: Assemble the Git module snapshots and selected Docker build contexts
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - "{{ playbook_dir }}/compose_bundle.py"
+              - "{{ bundle_file.path }}"
+              - "--config={{ ihub_topology }}"
+              - "--domain={{ ihub_domain }}"
+              - "--project={{ ihub_project }}"
+              - "--port={{ ihub_port }}"
+              - "--certificate={{ ihub_tls_certificate | default('') }}"
+              - "--key={{ ihub_tls_key | default('') }}"
+          delegate_to: localhost
+          become: false
+          register: bundle_result
+          changed_when: false
+          check_mode: false
+
+        - name: Identify the release and included modules
+          ansible.builtin.set_fact:
+            bundle: "{{ bundle_result.stdout | from_json }}"
+            ihub_release: "{{ ihub_state }}/releases/{{ (bundle_result.stdout | from_json).sha256 }}"
+
+        - name: Report the selected topology
+          ansible.builtin.debug:
+            msg: "Docker release {{ bundle.sha256 }} includes {{ bundle.modules | join(', ') }}"
+
+        - name: Prepare the Docker host and start the application
+          ansible.builtin.import_tasks: compose.yml
+          when: not ansible_check_mode
+      always:
+        - name: Remove the controller's temporary build archive
+          ansible.builtin.file:
+            path: "{{ bundle_file.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          check_mode: false

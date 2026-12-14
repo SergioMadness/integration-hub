@@ -37,17 +37,24 @@ class WorkflowGraph
                 $parents[$to][] = $id;
             }
             $targets = [];
+            $hasErrorEdge = false;
             foreach ($node['condition'] as $rule) {
                 $target = $rule['result'][0] ?? null;
                 $op = $rule['operation'] ?? null;
                 if (! is_array($rule) || ! is_string($target) || $rule['result'] !== [$target]
                     || ! in_array($target, $node['next'], true) || isset($targets[$target])
-                    || ! self::fieldPath($rule['field'] ?? null)
-                    || ! in_array($op, ['=', '!=', '>', '<', '>=', '<=', 'in', 'empty', '!|empty'], true)) {
+                    || ($op !== 'on-error' && ! self::fieldPath($rule['field'] ?? null))
+                    || ! in_array($op, ['=', '!=', '>', '<', '>=', '<=', 'in', 'empty', '!|empty', 'on-error'], true)) {
                     self::invalid("Проверьте условие перехода из блока «{$id}».");
                 }
+                if ($op === 'on-error') {
+                    if ($hasErrorEdge) {
+                        self::invalid("У блока «{$id}» уже есть переход при ошибке.");
+                    }
+                    $hasErrorEdge = true;
+                }
                 $value = $rule['value1'] ?? null;
-                if (! in_array($op, ['empty', '!|empty'], true)
+                if (! in_array($op, ['empty', '!|empty', 'on-error'], true)
                     && ! is_scalar($value) && ! ($op === 'in' && is_array($value) && array_is_list($value)
                         && array_all($value, fn ($item): bool => is_scalar($item)))) {
                     self::invalid("Укажите значение условия в блоке «{$id}».");
@@ -105,12 +112,26 @@ class WorkflowGraph
         foreach ($node['condition'] as $rule) {
             $target = $rule['result'][0];
             unset($fallback[$target]);
+            if ($rule['operation'] === 'on-error') {
+                continue;
+            }
             if (self::matches($rule, Arr::get($context, $rule['field']))) {
                 return $target;
             }
         }
 
         return array_key_first($fallback);
+    }
+
+    public static function errorTarget(array $node): ?string
+    {
+        foreach ($node['condition'] ?? [] as $rule) {
+            if ($rule['operation'] === 'on-error') {
+                return $rule['result'][0];
+            }
+        }
+
+        return null;
     }
 
     private static function matches(array $rule, mixed $actual): bool

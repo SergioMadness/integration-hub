@@ -3,11 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Models\WorkflowTemplate;
+use App\Workflows\EscalationWorkflow;
 use App\Workflows\WorkflowGraph;
 use App\Workflows\WorkflowPublications;
+use App\Workflows\WorkflowSchedule;
+use Cron\CronExpression;
+use DateTimeInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
@@ -21,6 +28,14 @@ class FlowController extends Controller
         $flows = Flow::where('owner_id', $request->user()->uuid)->latest()->paginate(20);
 
         return view('flows.index', compact('flows'));
+    }
+
+    public function escalation(Request $request, EscalationWorkflow $escalation): RedirectResponse
+    {
+        abort_unless(in_array($request->user()->uuid, config('workflows.integration_operators'), true), 403);
+        $flow = $escalation->install($request->user(), [], false);
+
+        return to_route('flows.edit', $flow->id);
     }
 
     public function create(Request $request): View
@@ -51,14 +66,29 @@ class FlowController extends Controller
     {
         $flow = Flow::where('owner_id', $request->user()->uuid)->findOrFail($id);
 
-        $editing = $this->publications->editing($flow);
+        $sourceVersion = null;
+        if ($request->has('version')) {
+            $sourceVersion = filter_var($request->query('version'), FILTER_VALIDATE_INT);
+            abort_if($sourceVersion === false, 404);
+        }
+        $editing = $this->publications->editing($flow, $sourceVersion);
 
-        return view('flows.edit', ['flow' => $flow, 'initial' => $editing['nodes'], 'editing' => $editing]);
+        return view('flows.edit', compact('flow', 'editing', 'sourceVersion') + ['initial' => $editing['nodes']]);
     }
 
     public function update(Request $request, string $id): RedirectResponse
     {
         return $this->save($request, Flow::where('owner_id', $request->user()->uuid)->findOrFail($id));
+    }
+
+    public function previewSchedule(Request $request): JsonResponse
+    {
+        $data = $request->validate(WorkflowSchedule::rules(required: true));
+        $dates = (new CronExpression($data['schedule_cron']))->getMultipleRunDates(3, now(), timeZone: $data['schedule_timezone']);
+
+        return response()->json(array_map(fn (DateTimeInterface $date): string => Str::ucfirst(
+            Carbon::instance($date)->locale('ru')->isoFormat('dd, D MMMM YYYY, HH:mm')
+        ), $dates));
     }
 
     private function save(Request $request, Flow $flow): RedirectResponse
@@ -67,9 +97,14 @@ class FlowController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'is_active' => ['boolean'],
             'is_default' => ['boolean'],
+            ...WorkflowSchedule::rules(),
             'flow_data' => ['required', 'string', 'max:1048576', 'json'],
             'publication_action' => ['sometimes', 'in:draft,publish'],
-            'editor_revision' => ['sometimes', 'integer', 'min:0'],
+            'editor_revision' => ['required_with:source_version', 'integer', 'min:0'],
+            'source_version' => [$flow->exists ? 'sometimes' : 'prohibited', 'integer', 'min:1'],
+            'replace_draft' => ['sometimes', 'boolean'],
+        ], [
+            'schedule_timezone.timezone' => 'Выберите часовой пояс из списка.',
         ]);
         $data = json_decode($validated['flow_data'], true);
         if (! is_array($data)) {
@@ -83,7 +118,13 @@ class FlowController extends Controller
             'name' => $validated['name'],
             'is_active' => $request->boolean('is_active'),
             'is_default' => $request->boolean('is_default'),
-        ], $publish, isset($validated['editor_revision']) ? (int) $validated['editor_revision'] : null);
+            'schedule_cron' => $validated['schedule_cron'] ?? null,
+            'schedule_timezone' => isset($validated['schedule_cron']) ? ($validated['schedule_timezone'] ?? config('app.timezone')) : null,
+        ], $publish,
+            expectedRevision: isset($validated['editor_revision']) ? (int) $validated['editor_revision'] : null,
+            sourceVersion: isset($validated['source_version']) ? (int) $validated['source_version'] : null,
+            replaceDraft: $request->boolean('replace_draft'),
+        );
 
         return redirect()->route('flows.edit', $flow->id)->with('success',
             $publish ? "Опубликована версия {$flow->published_version}." : 'Черновик сохранён.');
@@ -93,17 +134,20 @@ class FlowController extends Controller
     {
         $flow = Flow::where('owner_id', $request->user()->uuid)->findOrFail($id);
         $versions = DB::table('workflow_versions')->where('flow_id', $id)->orderByDesc('version')
-            ->paginate(20, ['version', 'published_at', 'restored_from']);
+            ->get(['version', 'published_at', 'restored_from']);
+        if ($flow->published_version && $versions->isEmpty()) {
+            $versions->push((object) ['version' => $flow->published_version, 'published_at' => null, 'restored_from' => null]);
+        }
 
-        return view('flows.versions', compact('flow', 'versions'));
+        return view('flows.versions', compact('flow', 'versions') + ['limit' => WorkflowPublications::VERSION_LIMIT]);
     }
 
     public function restore(Request $request, string $id, int $version): RedirectResponse
     {
         $request->validate(['editor_revision' => ['required', 'integer', 'min:0']]);
-        $this->publications->restore($request->user()->uuid, $id, $version, $request->integer('editor_revision'));
+        $published = $this->publications->restore($request->user()->uuid, $id, $version, $request->integer('editor_revision'));
 
-        return to_route('flows.versions', $id)->with('success', "Восстановлена версия {$version}.");
+        return to_route('flows.versions', $id)->with('success', "Опубликована версия {$published} на основе версии {$version}.");
     }
 
     public function destroy(Request $request, string $id): RedirectResponse

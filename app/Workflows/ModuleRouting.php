@@ -24,7 +24,7 @@ class ModuleRouting
         $owners = config('deployment.operations');
 
         return $owners[$operation] ?? match ($operation) {
-            'start', 'condition', 'transit', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE => config('deployment.hub'),
+            'start', 'condition', 'set-fields', 'workflow-audit', 'transit', 'run-workflow', ConversationContext::READ, ConversationContext::SAVE => config('deployment.hub'),
             default => throw new DomainException("Операция «{$operation}» отключена в конфигурации установки."),
         };
     }
@@ -52,7 +52,7 @@ class ModuleRouting
             if ($encrypted !== null) {
                 $reply = Crypt::decrypt($encrypted);
                 if (isset($reply['error'])) {
-                    throw new DomainException($reply['error']);
+                    throw isset($reply['failure']) ? new StepFailure($reply['failure']) : new DomainException($reply['error']);
                 }
 
                 return $reply['output'];

@@ -1,0 +1,125 @@
+---
+- name: Render the production environment without exposing credentials
+  ansible.builtin.set_fact:
+    ihub_env: "{{ lookup('ansible.builtin.template', 'env.j2') }}"
+  no_log: true
+
+- name: Identify the immutable release by its sources and configuration
+  ansible.builtin.set_fact:
+    ihub_release: "{{ ihub_root }}/releases/{{ (bundle.sha256 ~ ihub_env) | hash('sha256') }}"
+
+- name: Check whether this release was built successfully
+  ansible.builtin.stat:
+    path: "{{ ihub_release }}/.ready"
+  register: release_ready
+
+- name: Build a new release off the live path
+  when: not release_ready.stat.exists
+  block:
+    - name: Create an isolated build directory
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/lib/ihub-build
+      become_user: ihub-build
+      register: build
+
+    - name: Unpack the workspace without local secrets or dependencies
+      ansible.builtin.unarchive:
+        src: "{{ bundle_file.path }}"
+        dest: "{{ build.path }}"
+      become_user: ihub-build
+
+    # The staged Composer repository contains exactly one locked version of
+    # each external dependency, local packages and no Packagist fallback.
+    - name: Resolve the staged manifest and install production packages
+      ansible.builtin.command:
+        cmd: composer update --no-dev --prefer-dist --no-interaction --no-scripts --no-progress --optimize-autoloader
+        chdir: "{{ build.path }}"
+      become_user: ihub-build
+      environment:
+        COMPOSER_AUTH: "{{ lookup('ansible.builtin.env', 'COMPOSER_AUTH') | default('{}', true) | from_json | to_json }}"
+      no_log: "{{ lookup('ansible.builtin.env', 'COMPOSER_AUTH') | length > 0 }}"
+
+    - name: Compile the editor
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+        chdir: "{{ build.path }}"
+      become_user: ihub-build
+      loop:
+        - npm ci --no-audit --no-fund --ignore-scripts
+        - npm run build
+
+    # The pinned CLI is much larger than the application. Share a read-only
+    # copy between releases that use the same version.
+    - name: Prepare the versioned AI module CLI as the build user
+      ansible.builtin.command:
+        cmd: "{{ item }}"
+        chdir: "{{ build.path }}"
+        creates: "{{ ihub_root }}/claude-{{ ihub_claude_version }}"
+      become_user: ihub-build
+      loop:
+        - npm install --prefix tools --ignore-scripts=false --no-audit --no-fund @anthropic-ai/claude-code@{{ ihub_claude_version }}
+        - tools/node_modules/.bin/claude --version
+        - install -m 0755 tools/node_modules/.bin/claude tools/claude
+
+    - name: Publish the verified CLI outside the release directory
+      ansible.builtin.command:
+        cmd: >-
+          rsync -a --safe-links --chown=root:root
+          {{ build.path }}/tools/claude {{ ihub_root }}/claude-{{ ihub_claude_version }}
+        creates: "{{ ihub_root }}/claude-{{ ihub_claude_version }}"
+
+    - name: Publish only runtime files, owned by root
+      ansible.builtin.command:
+        cmd: >-
+          rsync -a --delete --safe-links --chown=root:root --chmod=D755,F644
+          --exclude=/workspace --exclude=/deployment-packages --exclude=/node_modules
+          --exclude=/tools --exclude=/.npmrc
+          {{ build.path }}/ {{ ihub_release }}/
+
+    - name: Share application data across releases
+      ansible.builtin.file:
+        state: link
+        src: "{{ ihub_root }}/storage"
+        dest: "{{ ihub_release }}/storage"
+
+    - name: Allow Laravel to write its release-specific cache
+      ansible.builtin.file:
+        state: directory
+        path: "{{ ihub_release }}/bootstrap/cache"
+        owner: ihub
+        group: ihub
+        mode: "0750"
+
+    - name: Install Laravel configuration for this release
+      ansible.builtin.copy:
+        dest: "{{ ihub_release }}/.env"
+        content: |
+          {{ ihub_env | trim }}
+          IHUB_CATALOG_PATH={{ ihub_release }}/bootstrap/cache/catalog.json
+        owner: root
+        group: ihub
+        mode: "0640"
+      no_log: true
+
+    - name: Discover providers, migrate and check all operation schemas
+      ansible.builtin.command:
+        cmd: "php8.4 artisan {{ item }} --no-interaction"
+        chdir: "{{ ihub_release }}"
+      become_user: ihub
+      loop:
+        - package:discover
+        - migrate --force
+        - deployment:catalog bootstrap/cache/catalog.json
+
+    - name: Mark the prepared release
+      ansible.builtin.file:
+        path: "{{ ihub_release }}/.ready"
+        state: touch
+        mode: "0644"
+  always:
+    - name: Remove temporary build files
+      ansible.builtin.file:
+        path: "{{ build.path }}"
+        state: absent
+      when: build.path is defined

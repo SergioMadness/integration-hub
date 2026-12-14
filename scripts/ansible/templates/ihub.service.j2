@@ -1,0 +1,19 @@
+[Unit]
+Description=Integration Hub {{ item.key }}
+After=postgresql.service network-online.target ihub-code.socket
+Wants=postgresql.service network-online.target ihub-code.socket
+
+[Service]
+User=ihub
+Group=ihub
+WorkingDirectory={{ ihub_root }}/current
+ExecStart=/usr/bin/php8.4 artisan {{ item.value }} --no-interaction
+Restart=always
+RestartSec=3
+TimeoutStopSec=200
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

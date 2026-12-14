@@ -1,0 +1,45 @@
+[Unit]
+Description=Isolated Integration Hub code step
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/dash /launch
+StandardInput=socket
+StandardOutput=socket
+StandardError=null
+User=ihub-step
+Group=ihub-step
+RootDirectory=/var/lib/ihub-code
+BindReadOnlyPaths=/usr/bin /usr/lib /usr/share/nodejs /usr/lib:/lib -/usr/lib64:/lib64
+BindReadOnlyPaths={{ ihub_root }}/current/vendor/professionalweb/integration-hub-code/resources:/code
+TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=4M,mode=1777
+TemporaryFileSystem=/dev/shm:ro,nodev,noexec,nosuid,size=4K
+InaccessiblePaths=-/dev/hugepages -/var/tmp -/run/host
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+PrivateUsers=yes
+PrivatePIDs=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateIPC=yes
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RuntimeMaxSec=5
+KillSignal=SIGKILL
+MemoryMax=128M
+MemorySwapMax=0
+TasksMax=32
+CPUQuota=50%
+LimitNOFILE=64
+LimitCORE=0
+LimitFSIZE=4M

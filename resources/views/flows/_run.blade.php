@@ -1,7 +1,7 @@
-<dialog x-ref="runDialog" class="wf-dialog wf-data-dialog" @field-error="runError = $event.detail">
+<dialog x-ref="runDialog" class="wf-dialog wf-data-dialog" @field-error="runError = $event.detail" @cancel="if (busy && runMode === 'preview') $event.preventDefault()">
     <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-        <h2 class="font-semibold" x-text="runMode === 'live' ? 'Запуск опубликованного процесса' : 'Проверка схемы'"></h2>
-        <button type="button" aria-label="Закрыть" class="wf-secondary" @click="$refs.runDialog.close()">✕</button>
+        <h2 class="font-semibold" x-text="runMode === 'live' ? 'Запуск опубликованного процесса' : 'Тестовый прогон'"></h2>
+        <button type="button" aria-label="Закрыть" class="wf-secondary" :disabled="busy && runMode === 'preview'" @click="$refs.runDialog.close()">✕</button>
     </div>
     <div class="space-y-4 p-5">
         <p class="text-sm text-slate-600" x-text="runMode === 'live' ? 'Будет выполнена опубликованная версия процесса. Действия интеграций выполняются в подключённых системах.' : 'Проверка использует текущую схему. Для вызовов интеграций и других процессов задайте тестовые ответы.'"></p>
@@ -11,6 +11,7 @@
         </fieldset>
         <section x-ref="samples" x-show="runMode === 'preview' && sampleNodes.length" class="space-y-2">
             <h3 class="text-sm font-semibold">Тестовые ответы блоков</h3>
+            <p class="text-xs text-slate-600">Для проверки ветки ошибки добавьте в ответ поле <code>_simulate_error</code> со значением <code>true</code> и поля <code>status_code</code>, <code>body</code>, <code>error_message</code>.</p>
             <template x-for="node in sampleNodes" :key="node.id">
                 <div :data-sample="node.id" class="rounded border border-slate-200 p-3" x-data="{ enabled:false }">
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" autocomplete="off" x-model="enabled">
@@ -20,7 +21,7 @@
                 </div>
             </template>
         </section>
-        <button type="button" class="wf-primary" :disabled="busy" @click="executeRun()" x-text="busy ? 'Выполняется…' : runMode === 'live' ? 'Выполнить процесс' : 'Проверить маршрут'"></button>
+        <button type="button" class="wf-primary" :disabled="busy" @click="executeRun()" x-text="busy ? 'Выполняется…' : runMode === 'live' ? 'Выполнить процесс' : 'Начать тестовый прогон'"></button>
         <p x-show="runError" role="alert" class="text-sm text-rose-700" x-text="runError"></p>
         <template x-if="result">
             <section class="space-y-2" aria-live="polite">

@@ -1,0 +1,135 @@
+---
+- name: Create the empty sandbox root
+  ansible.builtin.file:
+    path: /var/lib/ihub-code
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the isolated code launcher and socket units
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { src: launch, dest: /var/lib/ihub-code/launch }
+    - { src: ihub-code.socket, dest: /etc/systemd/system/ihub-code.socket }
+    - { src: ihub-code@.service, dest: /etc/systemd/system/ihub-code@.service }
+  register: sandbox
+
+- name: Install worker and scheduler units
+  ansible.builtin.template:
+    src: ihub.service.j2
+    dest: "/etc/systemd/system/ihub-{{ item.key }}.service"
+    mode: "0644"
+  loop: "{{ ihub_services | dict2items }}"
+  register: units
+
+- name: Install a dedicated FPM pool
+  ansible.builtin.template:
+    src: fpm.conf.j2
+    dest: /etc/php/8.4/fpm/pool.d/ihub.conf
+    mode: "0644"
+  register: fpm
+
+- name: Install the public site and editor virtual host
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/conf.d/ihub.conf
+    mode: "0644"
+  register: nginx
+
+- name: Validate server configuration before activation
+  ansible.builtin.command: "{{ item }}"
+  changed_when: false
+  loop:
+    - php-fpm8.4 -t
+    - nginx -t
+    - systemd-analyze verify ihub-code.socket ihub-code@.service ihub-worker.service ihub-scheduler.service
+
+- name: Activate the prepared release
+  ansible.builtin.file:
+    src: "{{ ihub_release }}"
+    dest: "{{ ihub_root }}/current"
+    state: link
+  register: current
+
+- name: Enable the restricted Unix socket
+  ansible.builtin.systemd_service:
+    name: ihub-code.socket
+    daemon_reload: "{{ sandbox.changed or units.changed }}"
+    enabled: true
+    state: "{{ 'restarted' if sandbox.changed else 'started' }}"
+
+- name: Exercise each code interpreter through the Laravel sandbox
+  ansible.builtin.command:
+    chdir: "{{ ihub_release }}"
+    argv:
+      - php8.4
+      - -r
+      - |
+        require 'vendor/autoload.php';
+        $app = require 'bootstrap/app.php';
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $sandbox = app(professionalweb\IntegrationHub\Code\Sandbox::class);
+        $code = $argv[1] === 'python' ? <<<'PYTHON'
+        import os
+        assert os.getuid() != 0 and "APP_KEY" not in os.environ
+        assert os.statvfs("/").f_flag & os.ST_RDONLY
+        assert os.listdir("/sys/class/net") == ["lo"] and os.listdir("/dev/shm") == []
+        return input["n"] * 2
+        PYTHON : 'return input.n * 2';
+        $result = $sandbox->run(['language' => $argv[1], 'code' => $code], ['n' => 21]);
+        exit($result === ['result' => 42] ? 0 : 1);
+      - "{{ item }}"
+  become_user: ihub
+  changed_when: false
+  loop: [javascript, python]
+
+- name: Start or refresh Laravel workers after a release or unit change
+  ansible.builtin.systemd_service:
+    name: "ihub-{{ item.key }}.service"
+    enabled: true
+    state: "{{ 'restarted' if current.changed or units.changed else 'started' }}"
+  loop: "{{ ihub_services | dict2items }}"
+
+- name: Enable PHP-FPM and refresh OPcache on deployment
+  ansible.builtin.systemd_service:
+    name: php8.4-fpm
+    enabled: true
+    state: "{{ 'reloaded' if fpm.changed or current.changed else 'started' }}"
+
+- name: Enable Nginx and reload changed virtual hosts
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: "{{ 'reloaded' if nginx.changed or current.changed else 'started' }}"
+
+- name: Check Laravel, the landing page and panel through the local virtual hosts
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --show-error
+      - --fail
+      - --max-time
+      - "10"
+      - --noproxy
+      - "*"
+      - --resolve
+      - "{{ item.host }}:{{ '443' if ihub_tls else '80' }}:127.0.0.1"
+      - --output
+      - /dev/null
+      - --write-out
+      - "%{http_code}"
+      - "{{ ihub_scheme }}://{{ item.host }}{{ item.path }}"
+  loop:
+    - { host: "{{ ihub_domain }}", path: /up }
+    - { host: "{{ ihub_domain }}", path: / }
+    - { host: "cp.{{ ihub_domain }}", path: /login }
+  register: probe
+  until: probe.rc == 0 and probe.stdout == '200'
+  retries: 5
+  delay: 2
+  changed_when: false

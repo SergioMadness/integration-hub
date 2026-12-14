@@ -194,6 +194,14 @@
     ],
     "editor_dependency": true
   },
+  "mcp-server": {
+    "directory": "integration-hub-mcp-server",
+    "role": "host",
+    "operations": [],
+    "http": [
+      "/api/mcp"
+    ]
+  },
   "paycloud": {
     "directory": "integration-hub-paycloud",
     "role": "module",
@@ -274,6 +282,18 @@
       "yandex-metrika-report",
       "yandex-metrika-upload-conversions",
       "yandex-metrika-upload-status"
+    ],
+    "editor_dependency": true
+  },
+  "jira": {
+    "directory": "integration-hub-jira",
+    "role": "module",
+    "operations": [
+      "jira-search-escalation",
+      "jira-issue-types",
+      "jira-create-fields",
+      "jira-create-issue",
+      "jira-attach-files"
     ],
     "editor_dependency": true
   }

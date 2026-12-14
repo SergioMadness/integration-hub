@@ -20,7 +20,7 @@ class ConveyorModule
             $output = Context::scope(function () use ($event, $options): array {
                 $type = $options->getSubsystemId();
                 $input = $event->getData();
-                if (in_array($type, ['start', 'condition'], true)) {
+                if (in_array($type, ['start', 'condition', 'workflow-audit'], true)) {
                     return $input;
                 }
                 if ($type === 'run-workflow') {
@@ -46,6 +46,10 @@ class ConveyorModule
             return null;
         } catch (Throwable $exception) {
             report($exception);
+            $node = Flow::find($event->processing_info['next_flow'] ?? $event->getCurrentFlow())?->data[$event->getNextStep()] ?? [];
+            if (isset($node['_auto_mapping']) && WorkflowGraph::errorTarget($node) !== null) {
+                $event->setData(StepFailure::from($exception)->output);
+            }
 
             return $exception instanceof \DomainException ? $exception->getMessage() : 'Модуль вернул ошибку. Проверьте настройки и входные данные.';
         }

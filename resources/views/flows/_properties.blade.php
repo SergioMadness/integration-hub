@@ -1,4 +1,4 @@
-<div class="flex-1 overflow-y-auto p-4">
+<div class="p-4">
     <p x-show="!selectedNode" class="text-sm text-slate-500">Выберите блок, чтобы настроить его входные данные и выходы.</p>
     <template x-if="selectedNode">
         <div class="space-y-4">
@@ -8,6 +8,23 @@
                 <p class="mt-1 break-all font-mono text-xs text-slate-500" x-text="selectedNode.id"></p>
                 <label class="mt-3 block text-xs">Название на схеме<input class="wf-input mt-1" maxlength="80" :value="selectedNode._ui.label ?? ''" @input="setLabel($event.target.value)" :placeholder="subsystem(selectedNode.subsystem)?.name"></label>
             </div>
+            <template x-if="selectedNode._ui.importReview">
+                <div class="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                    <p class="font-semibold">Требует настройки</p>
+                    <p x-text="selectedNode._ui.importReview"></p>
+                    <template x-if="selectedNode.subsystem === 'import-step'">
+                        <label class="block">Операция на замену
+                            <select class="wf-input mt-1" @change="resolveImport($event.target.value)">
+                                <option value="">Выберите операцию</option>
+                                <template x-for="item in window.flowEditor.subsystems.filter(item => item.id !== 'start' || selectedNode.prev.length === 0)" :key="item.id">
+                                    <option :value="item.id" x-text="item.module.name + ' · ' + item.name"></option>
+                                </template>
+                            </select>
+                        </label>
+                    </template>
+                    <button x-show="selectedNode.subsystem !== 'import-step'" type="button" class="wf-secondary" @click="resolveImport(selectedNode.subsystem)">Настройки проверены</button>
+                </div>
+            </template>
             <template x-if="isInputNode(selectedNode.id)">
                 <button type="button" class="wf-secondary" @click="openFields(null, 'Поля формы запуска')">Настроить поля запуска</button>
             </template>

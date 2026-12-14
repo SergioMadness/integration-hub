@@ -121,9 +121,10 @@ class ConnectionController extends Controller
         }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'kind' => ['required', 'in:http,mcp,amocrm,yandex-metrika,slack,google-docs'],
+            'kind' => ['required', 'in:http,mcp,amocrm,yandex-metrika,slack,google-docs,jira'],
             'endpoint' => ['required', 'string', 'max:2048', 'url:http,https'],
-            'auth_mode' => ['required', 'in:none,bearer,oauth2'],
+            'auth_mode' => ['required', 'in:none,bearer,oauth2,basic'],
+            'jira_email' => ['exclude_unless:kind,jira', 'required', 'email', 'max:254', 'not_regex:/:/'],
             'password' => ['nullable', 'string', 'max:8192', 'regex:/^[\x21-\x7e]+$/D'],
             'authorize_url' => ['exclude_unless:auth_mode,oauth2', 'required', 'string', 'max:2048', 'url:https'],
             'token_url' => ['exclude_unless:auth_mode,oauth2', 'required', 'string', 'max:2048', 'url:https'],
@@ -146,9 +147,12 @@ class ConnectionController extends Controller
                 throw ValidationException::withMessages(['auth_mode' => 'Для amoCRM выберите долгосрочный Bearer-токен интеграции.']);
             }
         }
+        if (($data['kind'] === 'jira') !== ($data['auth_mode'] === 'basic')) {
+            throw ValidationException::withMessages(['auth_mode' => 'Для Jira выберите Basic Auth.']);
+        }
         $parts = parse_url($data['endpoint']);
         if (! $parts || empty($parts['host']) || isset($parts['user']) || isset($parts['fragment'])
-            || ($data['kind'] === 'http' && isset($parts['query'])) || str_contains($data['endpoint'], '\\')) {
+            || (in_array($data['kind'], ['http', 'jira'], true) && isset($parts['query'])) || ($data['kind'] === 'jira' && ($parts['scheme'] ?? null) !== 'https') || str_contains($data['endpoint'], '\\')) {
             throw ValidationException::withMessages(['endpoint' => 'Укажите адрес сервера без логина и фрагмента. Базовый HTTP URL должен быть без строки запроса.']);
         }
         if ($connection->exists && $connection->kind !== $data['kind']) {
@@ -170,7 +174,13 @@ class ConnectionController extends Controller
 
     private function configureStaticToken(ExternalConnection $connection, array $data): void
     {
-        if ($data['auth_mode'] === 'none') {
+        if ($data['kind'] === 'jira') {
+            if (isset($data['password'])) {
+                $connection->token = $data['jira_email'].':'.$data['password'];
+            } elseif ($connection->endpoint !== $data['endpoint'] || ! str_starts_with((string) $connection->token, $data['jira_email'].':')) {
+                throw ValidationException::withMessages(['password' => 'Введите API-токен Jira для указанного адреса и email.']);
+            }
+        } elseif ($data['auth_mode'] === 'none') {
             $connection->token = null;
         } elseif (isset($data['password'])) {
             $connection->token = $data['password'];

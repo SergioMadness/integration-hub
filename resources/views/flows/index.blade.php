@@ -5,8 +5,14 @@
     <div class="mb-6 flex items-center justify-between">
         <h1 class="text-xl font-semibold text-gray-900">Процессы</h1>
         <div class="flex flex-wrap items-center gap-3">
+        @if(in_array(auth()->user()->uuid, config('workflows.integration_operators'), true) && class_exists(\professionalweb\IntegrationHub\Jira\JiraOperation::class))
+            <form method="POST" action="{{ route('flows.escalation') }}">@csrf
+                <button type="submit" class="text-sm text-blue-700 hover:underline">Эскалация в Jira</button>
+            </form>
+        @endif
         <a href="{{ route('connections.index') }}" class="text-sm text-blue-700 hover:underline">Подключения</a>
         <a href="{{ route('flows.create', ['template' => 'orders']) }}" class="text-sm text-blue-700 hover:underline">Пример с условием</a>
+        <a href="{{ route('flows.import') }}" class="wf-secondary">Импортировать процесс</a>
         <a href="{{ route('flows.create') }}"
            class="cursor-pointer rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700">
             + Создать процесс
@@ -38,7 +44,19 @@
                 <tbody class="divide-y divide-gray-100">
                     @foreach($flows as $flow)
                         <tr class="hover:bg-gray-50">
-                            <td class="px-5 py-3 font-medium text-gray-900">{{ $flow->name }}</td>
+                            <td class="px-5 py-3 font-medium text-gray-900">
+                                {{ $flow->name }}
+                                @if($flow->published_version)
+                                    <a href="{{ route('flows.versions', $flow->id) }}" class="mt-1 block text-xs font-normal text-indigo-700 hover:underline">
+                                        Версия {{ $flow->published_version }}@if($flow->draft_definition !== null) · Есть черновик@endif
+                                    </a>
+                                @endif
+                                @if($flow->schedule_cron)
+                                    <p class="mt-1 text-xs font-normal text-gray-500">
+                                        <span data-schedule-label title="{{ $flow->schedule_cron }}">{{ $flow->schedule_cron }}</span> · {{ $flow->schedule_timezone }}
+                                    </p>
+                                @endif
+                            </td>
                             <td class="px-5 py-3 text-gray-500">{{ $flow->published_version ? count($flow->data ?? []) : '—' }}</td>
                             <td class="px-5 py-3">
                                 @if(! $flow->published_version)

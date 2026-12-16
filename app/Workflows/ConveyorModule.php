@@ -24,7 +24,7 @@ class ConveyorModule
                     return $input;
                 }
                 if ($type === 'run-workflow') {
-                    return app(WorkflowRunner::class)->childOutput($options->getOptions()['flow_id'], $input);
+                    return app(WorkflowRunner::class)->childOutput($options->getOptions(), $input);
                 }
                 if (in_array($type, [ConversationContext::READ, ConversationContext::SAVE], true)) {
                     $flow = Flow::where('owner_id', $options->owner_id)->findOrFail($event->getCurrentFlow());

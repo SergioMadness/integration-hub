@@ -18,6 +18,7 @@ export function propertiesPanel() {
         toolCatalogs: {}, toolLoading: {}, toolErrors: {},
         pipelines: {}, pipelinesLoading: {}, pipelinesError: {},
         connectionChoices: {}, connectionError: '',
+        flowChoices: null, flowError: '',
         optionKey: null, optionTitle: '', optionError: '', lastPaths: {},
 
         init() {
@@ -34,6 +35,39 @@ export function propertiesPanel() {
         },
 
         subsystem(id) { return window.flowEditor?.subsystems.find((item) => item.id === id); },
+        get iterating() {
+            return this.selectedNode?.subsystem === 'run-workflow' && !!this.selectedNode._process_options.for_each;
+        },
+        useAttachmentIteration(flowId) {
+            const editor = window.flowEditor;
+            const node = editor.nodes.get(this.selectedNode.id);
+            if (!flowId || node.subsystem !== 'jira-attach-files') { return; }
+            const mapping = mappingRows(node._mapping);
+            for (const row of mapping) {
+                if (row.target === 'files') { row.target = 'items'; }
+            }
+            node._mapping = buildMapping(mapping);
+            node.subsystem = 'run-workflow';
+            node._process_options = {flow_id:flowId, for_each:true, result_path:'results.0', on_item_error:'continue'};
+            editor.updateNodeTitle(node);
+            editor.selectNode(node.id);
+            editor.renderConnections();
+        },
+        async refreshFlows() {
+            this.flowError = '';
+            try {
+                const editor = window.flowEditor;
+                const response = await fetch(document.getElementById('workflow-form').dataset.catalog, {headers:{Accept:'application/json'}});
+                if (!response.ok) { throw new Error(); }
+                const choices = (await response.json()).find(item => item.id === 'run-workflow').options.flow_id.choices;
+                this.subsystem('run-workflow').options.flow_id.choices = choices;
+                this.flowChoices = choices;
+                for (const node of editor.nodes.values()) {
+                    if (node.subsystem === 'run-workflow') { editor.updateNodeTitle(node); }
+                }
+                editor.renderConnections();
+            } catch { this.flowError = 'Не удалось обновить список процессов.'; }
+        },
         resolveImport(type) {
             const editor = window.flowEditor;
             const node = editor.nodes.get(this.selectedNode.id);
@@ -55,6 +89,10 @@ export function propertiesPanel() {
         },
         setOption(key, value) {
             const options = this.selectedNode._process_options;
+            if (this.selectedNode.subsystem === 'run-workflow' && key === 'for_each' && !value) {
+                delete options.result_path;
+                delete options.on_item_error;
+            }
             if (this.subsystem(this.selectedNode.subsystem)?.options?.pipeline_id?.type === 'amocrm-pipeline'
                 && String(options[key] ?? '') !== String(value)) {
                 if (key === 'connection_id') {
@@ -133,7 +171,7 @@ export function propertiesPanel() {
         setLabel(label) {
             const node = window.flowEditor.nodes.get(this.selectedNode.id);
             node._ui.label = label;
-            window.flowEditor.element(node.id).querySelector('strong').textContent = label || this.subsystem(node.subsystem)?.name || node.subsystem;
+            window.flowEditor.updateNodeTitle(node);
             window.flowEditor.renderConnections();
         },
         templateValue() {
@@ -189,7 +227,7 @@ export function propertiesPanel() {
             const sources = new Set(['original', ...upstream, ...this.mappings.map(row => row.source)]);
             this.mappingSources = [...sources].map(id => {
                 const node = editor.nodes.get(id);
-                const name = node?._ui.label || this.subsystem(node?.subsystem)?.name;
+                const name = node && editor.nodeTitle(node);
                 return {id, name:id === 'original' ? 'Входные данные процесса' : name ? name + ' · ' + id : id};
             });
             this.mappingError = '';
@@ -222,6 +260,7 @@ export function propertiesPanel() {
             return [...paths];
         },
         targetPaths() {
+            if (this.iterating) { return ['items']; }
             if (this.selectedNode?.subsystem === 'mcp-call-tool') {
                 return Object.keys(this.selectedTool()?.inputSchema?.properties ?? {});
             }
@@ -314,7 +353,7 @@ export function propertiesPanel() {
             }
             this.sampleNodes = [...window.flowEditor.nodes.values()]
                 .filter(node => !['start','condition','default-values','mapper','execute-code','read-context','save-context','workflow-audit'].includes(node.subsystem))
-                .map(node => ({id:node.id, name:node._ui.label || this.subsystem(node.subsystem)?.name || node.id}));
+                .map(node => ({id:node.id, name:window.flowEditor.nodeTitle(node)}));
             this.runMode = mode;
             this.runError = '';
             this.result = null;

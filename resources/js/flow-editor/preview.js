@@ -25,7 +25,7 @@ export const previewPanel = {
 
     stepName(id) {
         const node = window.flowEditor.nodes.get(id);
-        return node?._ui.label || this.subsystem(node?.subsystem)?.name || id;
+        return node ? window.flowEditor.nodeTitle(node) : id;
     },
     closePreview() {
         this.testRun = null;

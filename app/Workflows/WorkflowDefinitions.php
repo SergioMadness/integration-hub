@@ -25,7 +25,7 @@ class WorkflowDefinitions
     public function catalog(): array
     {
         $catalog = [];
-        foreach (['start' => 'Входные данные', 'condition' => 'Условие', 'set-fields' => 'Задать поля', 'workflow-audit' => 'Записать результат проверки', 'run-workflow' => 'Запустить процесс'] as $id => $name) {
+        foreach (['start' => 'Входные данные', 'condition' => 'Условие', 'set-fields' => 'Задать поля', 'workflow-audit' => 'Записать результат проверки', 'run-workflow' => 'Подпроцесс'] as $id => $name) {
             $catalog[$id] = [
                 'id' => $id, 'name' => $name, 'module' => ['id' => 'workflow', 'name' => 'Управление процессом'],
                 'options' => [], 'available_fields' => [], 'out_fields' => [],
@@ -37,7 +37,16 @@ class WorkflowDefinitions
             'sources' => ['name' => 'Поля результата и пути к значениям на входе', 'type' => 'array'],
             'values' => ['name' => 'Постоянные значения полей', 'type' => 'array'],
         ];
-        $catalog['run-workflow']['options']['flow_id'] = ['name' => 'Дочерний процесс', 'type' => 'select', 'choices' => [], 'placeholder' => 'Выберите процесс'];
+        $catalog['run-workflow']['options'] = [
+            'flow_id' => ['name' => 'Дочерний процесс', 'type' => 'select', 'choices' => [], 'placeholder' => 'Выберите процесс'],
+            'for_each' => ['name' => 'Для каждого элемента списка', 'type' => 'boolean'],
+            'result_path' => ['name' => 'Поле результата каждой итерации', 'type' => 'string', 'placeholder' => 'Весь результат'],
+            'on_item_error' => ['name' => 'При ошибке элемента', 'type' => 'select', 'default' => 'stop', 'choices' => [
+                'stop' => 'Остановить обработку',
+                'continue' => 'Оставить null и продолжить',
+                'skip' => 'Пропустить результат',
+            ]],
+        ];
         foreach ([ConversationContext::READ => 'Прочитать контекст', ConversationContext::SAVE => 'Сохранить контекст'] as $id => $name) {
             $catalog[$id] = [
                 'id' => $id, 'name' => $name, 'module' => ['id' => 'conversation', 'name' => 'Контекст диалога'],
@@ -174,8 +183,18 @@ class WorkflowDefinitions
             if ($forTemplate && array_any(self::PERSONAL_OPTIONS, fn (string $key): bool => filled($options[$key] ?? null))) {
                 WorkflowGraph::invalid("В блоке «{$id}» реквизиты, подключения и дочерние процессы выбираются в личной копии.");
             }
-            if (! $forTemplate && $type === 'run-workflow' && ! Str::isUuid($options['flow_id'] ?? null)) {
-                WorkflowGraph::invalid("Выберите дочерний процесс для блока «{$id}».");
+            if ($type === 'run-workflow') {
+                if (! $forTemplate && ! Str::isUuid($options['flow_id'] ?? null)) {
+                    WorkflowGraph::invalid("Выберите дочерний процесс для блока «{$id}».");
+                }
+                if (! is_bool($options['for_each'] ?? false)
+                    || ! in_array($options['on_item_error'] ?? 'stop', array_keys($catalog[$type]['options']['on_item_error']['choices']), true)) {
+                    WorkflowGraph::invalid("Проверьте режим вызова подпроцесса в блоке «{$id}».");
+                }
+                $path = $options['result_path'] ?? '';
+                if ($path !== '' && ! WorkflowGraph::fieldPath($path)) {
+                    WorkflowGraph::invalid("Укажите корректный путь к результату подпроцесса в блоке «{$id}».");
+                }
             }
             if ($type === 'telegram-send' && isset($options['message_template']) && ! is_string($options['message_template'])) {
                 WorkflowGraph::invalid("Шаблон сообщения блока «{$id}» должен быть текстом.");

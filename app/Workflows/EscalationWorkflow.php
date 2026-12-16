@@ -52,7 +52,19 @@ final class EscalationWorkflow
     public static function bindPublication(array $nodes, string $owner): array
     {
         $jiraIds = [];
-        foreach ($nodes as $node) {
+        $attachment = $nodes['it_attach'] ?? null;
+        $steps = $nodes;
+        if (($attachment['subsystem'] ?? null) === 'run-workflow') {
+            $child = Flow::where('owner_id', $owner)->where('is_active', true)->find($attachment['_process_options']['flow_id']);
+            $childSteps = $child ? app(WorkflowDefinitions::class)->forEditor($child) : [];
+            $uploads = array_filter($childSteps, fn (array $step): bool => $step['subsystem'] === 'jira-attach-files');
+            if (count($uploads) !== 1) {
+                WorkflowGraph::invalid('Выберите активный подпроцесс с одним блоком загрузки вложений Jira.');
+            }
+            $attachment = reset($uploads);
+            $steps = array_merge(array_values($nodes), array_values($childSteps));
+        }
+        foreach ($steps as $node) {
             $options = $node['_process_options'] ?? [];
             if ($node['subsystem'] === 'send-data' && (! in_array(strtoupper((string) ($options['method'] ?? '')), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)
                 || (blank($options['connection_id'] ?? null) && blank($options['url'] ?? null)))) {
@@ -68,7 +80,7 @@ final class EscalationWorkflow
         if ($jiraIds && isset($nodes['settings'], $nodes['it_attach'])) {
             $connection = ExternalConnection::forStep(array_key_first($jiraIds), $owner, 'jira');
             $nodes['settings']['_process_options']['map']['JIRA_BASE_URL'] = $connection->endpoint;
-            $hosts = trim($nodes['it_attach']['_process_options']['allowed_hosts'] ?? '');
+            $hosts = trim($attachment['_process_options']['allowed_hosts'] ?? '');
             if ($hosts === '') {
                 WorkflowGraph::invalid('В блоке вложений укажите разрешённые хосты файлов.');
             }
@@ -114,7 +126,7 @@ final class EscalationWorkflow
             }
         }
         unset($node);
-        if (isset($nodes['it_attach'])) {
+        if (($nodes['it_attach']['subsystem'] ?? null) === 'jira-attach-files') {
             $nodes['it_attach']['_process_options']['allowed_hosts'] = $hosts;
         }
         foreach (self::TOOLS as $name => $id) {

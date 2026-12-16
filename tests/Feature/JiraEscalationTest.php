@@ -197,6 +197,55 @@ test('Jira Basic credentials are scoped to the account and endpoint when rotated
     expect($connection->fresh()->authHeaders())->toBe(['Authorization' => 'Basic '.base64_encode('a@example.test:secret-A')]);
 });
 
+test('publishing an escalation with an iteration uses the active child upload settings', function () {
+    $child = $this->get(route('flows.create', ['iteration' => 'jira']))->assertOk()->viewData('initial');
+    $child['upload']['_process_options'] = ['connection_id' => $this->jira->id, 'allowed_hosts' => 'images.example.test'];
+    $this->post(route('flows.store'), ['name' => 'Upload', 'is_active' => 1, 'flow_data' => json_encode($child)])->assertSessionHasNoErrors();
+    $upload = Flow::sole();
+    $nodes = app(EscalationWorkflow::class)->definition($this->owner->uuid, $this->bindings, true);
+    $nodes['it_attach']['subsystem'] = 'run-workflow';
+    $nodes['it_attach']['_process_options'] = ['flow_id' => $upload->id, 'for_each' => true, 'result_path' => 'results.0', 'on_item_error' => 'continue'];
+    $nodes['it_attach']['_mapping']['read_it_attach.state.esc_files'] = 'items';
+    $fields = ['name' => 'Escalation', 'is_active' => 1, 'flow_data' => json_encode($nodes)];
+    $this->post(route('flows.store'), $fields)->assertSessionHasNoErrors();
+    $parent = Flow::where('name', 'Escalation')->sole();
+    $saved = app(WorkflowPublications::class)->editing($parent)['nodes'];
+    expect($saved['settings']['_process_options']['map']['FILES_ALLOWED_HOSTS'])->toBe('images.example.test')
+        ->and($saved['it_attach']['next'])->toBe($nodes['it_attach']['next'])
+        ->and($saved['it_attach']['condition'])->toBe($nodes['it_attach']['condition']);
+
+    $other = $this->jira->replicate();
+    $other->name = 'Other Jira';
+    $other->save();
+    $child['upload']['_process_options']['connection_id'] = $other->id;
+    $this->put(route('flows.update', $upload), ['name' => 'Upload', 'is_active' => 1, 'publication_action' => 'publish', 'flow_data' => json_encode($child)])
+        ->assertSessionHasNoErrors();
+    $this->put(route('flows.update', $parent), $fields + ['publication_action' => 'publish'])->assertSessionHasErrors('flow_data');
+    $upload->update(['is_active' => false]);
+    $this->put(route('flows.update', $parent), $fields + ['publication_action' => 'publish'])->assertSessionHasErrors('flow_data');
+    Http::assertNothingSent();
+});
+
+test('one iteration block collects Jira upload results for a ticket in file order', function () {
+    Http::fake([
+        'https://files.example.test/good.png' => Http::response('image'),
+        'https://files.example.test/bad.png' => Http::response('', 404),
+        'https://jira.example.test/rest/api/2/issue/PAY-1/attachments' => Http::response([], 200),
+    ]);
+    $child = $this->get(route('flows.create', ['iteration' => 'jira']))->assertOk()->viewData('initial');
+    $child['upload']['_process_options'] = ['connection_id' => $this->jira->id, 'allowed_hosts' => 'files.example.test'];
+    $this->post(route('flows.store'), ['name' => 'Upload', 'is_active' => 1, 'flow_data' => json_encode($child)])->assertSessionHasNoErrors();
+    $call = ['id' => 'it_attach', 'subsystem' => 'run-workflow',
+        '_process_options' => ['flow_id' => Flow::sole()->id, 'for_each' => true, 'result_path' => 'results.0'],
+        '_mapping' => ['original.files' => 'items', 'original.issue_key' => 'issue_key']];
+    $this->post(route('flows.store'), ['name' => 'Ticket', 'is_active' => 1, 'flow_data' => json_encode(['it_attach' => $call])])->assertSessionHasNoErrors();
+    $files = ['https://files.example.test/bad.png', 'https://files.example.test/good.png'];
+    $this->postJson(route('flows.run', Flow::where('name', 'Ticket')->sole()), ['input' => ['issue_key' => 'PAY-1', 'files' => $files]])
+        ->assertOk()->assertJsonPath('status', 'success')->assertJsonCount(1, 'steps')->assertJsonCount(2, 'steps.0.child_run_ids')
+        ->assertJsonPath('output.results', ['FAIL:'.$files[0], 'OK:'.$files[1]]);
+    Http::assertSentCount(3);
+});
+
 test('attachment downloads enforce the configured host list and keep other files independent', function () {
     Http::fake([
         'https://files.example.test/redirect' => Http::response('', 302, ['Location' => 'https://other.example.test']),

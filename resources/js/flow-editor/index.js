@@ -111,7 +111,10 @@ function watchNodeStatistics(editor, endpoint) {
 function renderPalette(editor, palette, operations) {
     palette.replaceChildren();
     const groups = new Map();
-    for (const operation of operations) {
+    const paletteItems = operations.flatMap(op => op.id === 'run-workflow'
+        ? [{...op, keywords: 'Запустить процесс'}, {id: 'iteration', name: 'Итерация', keywords: 'список iteration для каждого', module: op.module}]
+        : [op]);
+    for (const operation of paletteItems) {
         const {module} = operation;
         if (!groups.has(module.id)) {
             const section = document.createElement('details');
@@ -128,7 +131,7 @@ function renderPalette(editor, palette, operations) {
         group.section.append(button);
         group.items.push({
             button,
-            searchText: [module.name, module.id, operation.name, operation.id].join(' ').toLocaleLowerCase('ru'),
+            searchText: [module.name, module.id, operation.name, operation.id, operation.keywords].join(' ').toLocaleLowerCase('ru'),
         });
     }
 

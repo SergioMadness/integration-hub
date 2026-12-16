@@ -19,6 +19,8 @@ use Throwable;
 
 class WorkflowRunner
 {
+    public const MAX_ITERATIONS = 30;
+
     public function __construct(
         private readonly WorkflowDefinitions $definitions,
         private readonly ModuleRouting $routing,
@@ -87,7 +89,7 @@ class WorkflowRunner
 
     private function finishRun(UsageMeter $meter, array $result, ?WebhookDelivery $delivery, ?ConversationContext $conversation = null): array
     {
-        $route = array_map(fn (array $step): array => Arr::only($step, ['id', 'error', 'child_run_id', 'handled'])
+        $route = array_map(fn (array $step): array => Arr::only($step, ['id', 'error', 'child_run_id', 'child_run_ids', 'failed_indices', 'handled'])
             + (isset($step['audit']) ? ['audit' => Crypt::encrypt($step['audit'])] : []), $result['steps']);
         DB::transaction(function () use ($meter, $result, $route, $delivery, $conversation): void {
             if ($result['status'] === 'success') {
@@ -145,7 +147,13 @@ class WorkflowRunner
                 } elseif (in_array($type, ['set-fields', 'default-values', 'mapper', 'execute-code'], true)) {
                     $executing = true;
                     $output = $this->routing->execute($config, $payload, $runId, $id);
+                } elseif ($preview && $type === 'run-workflow' && ($options['for_each'] ?? false) && ($payload['items'] ?? null) === []) {
+                    $output = ['results' => []];
                 } elseif ($preview) {
+                    if ($type === 'run-workflow' && ($options['for_each'] ?? false)) {
+                        $executing = true;
+                        $this->iterationItems($payload);
+                    }
                     if (! is_array($samples[$id] ?? null)) {
                         throw new DomainException("Задайте тестовый ответ для блока «{$id}».");
                     }
@@ -157,9 +165,7 @@ class WorkflowRunner
                     $step['simulated'] = true;
                 } elseif ($type === 'run-workflow') {
                     $executing = true;
-                    $child = $this->runChild($config->getOptions()['flow_id'], $payload);
-                    $step['child_run_id'] = $child['run_id'];
-                    $output = $this->completedChildOutput($child);
+                    $output = $this->childOutput($options, $payload, $step);
                 } else {
                     if (! $canCallIntegrations && ! WorkflowIntegrationAccess::allowsLiveDispatch($type, $config->getOptions())) {
                         throw new DomainException('Для выполнения этого блока требуется допуск оператора установки.');
@@ -198,9 +204,54 @@ class WorkflowRunner
         return ['status' => 'success', 'steps' => $trace, 'output' => $output];
     }
 
-    public function childOutput(string $flowId, array $payload): array
+    /** @param array{flow_id: string, for_each?: bool, result_path?: string, on_item_error?: string} $options */
+    public function childOutput(array $options, array $payload, array &$step = []): array
     {
-        return $this->completedChildOutput($this->runChild($flowId, $payload));
+        if (! ($options['for_each'] ?? false)) {
+            $child = $this->runChild($options['flow_id'], $payload);
+            $step['child_run_id'] = $child['run_id'];
+
+            return $this->completedChildOutput($child);
+        }
+
+        $items = $this->iterationItems($payload);
+        unset($payload['items']);
+        $path = $options['result_path'] ?? '';
+        $onError = $options['on_item_error'] ?? 'stop';
+        $step['child_run_ids'] = [];
+        $results = [];
+        foreach ($items as $index => $item) {
+            // Only handle errors of a started child. Access and quota checks must still stop the block.
+            $child = $this->runChild($options['flow_id'], ['item' => $item, 'index' => $index] + $payload);
+            $step['child_run_ids'][] = $child['run_id'];
+            try {
+                $output = $this->completedChildOutput($child);
+                if ($path !== '' && ! Arr::has($output, $path)) {
+                    throw new DomainException("В результате подпроцесса нет поля «{$path}».");
+                }
+                $results[] = $path === '' ? $output : Arr::get($output, $path);
+            } catch (DomainException $exception) {
+                $step['failed_indices'][] = $index;
+                if ($onError === 'stop') {
+                    throw new DomainException('Элемент '.($index + 1).'. '.$exception->getMessage(), previous: $exception);
+                }
+                if ($onError === 'continue') {
+                    $results[] = null;
+                }
+            }
+        }
+
+        return ['results' => $results];
+    }
+
+    private function iterationItems(array $payload): array
+    {
+        $items = $payload['items'] ?? null;
+        if (! is_array($items) || ! array_is_list($items) || count($items) > self::MAX_ITERATIONS) {
+            throw new DomainException('Передайте в поле items список не более чем из '.self::MAX_ITERATIONS.' элементов.');
+        }
+
+        return $items;
     }
 
     private function completedChildOutput(array $child): array

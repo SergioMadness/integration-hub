@@ -114,11 +114,13 @@ export class FlowEditor {
     }
     exportData() { return Object.fromEntries(this.nodes); }
     addNode(type, x, y) {
-        if (!this.subsystems.some(s => s.id === type)) { return; }
+        const iteration = type === 'iteration';
+        const subsystem = iteration ? 'run-workflow' : type;
+        if (!this.subsystems.some(s => s.id === subsystem)) { return; }
         const base = type.replace(/[^a-z0-9_-]/gi, '-');
         let id = base, counter = 1;
         while (this.nodes.has(id)) { id = base + '-' + counter++; }
-        const node = {id, subsystem: type, next: [], prev: [], condition: [], _process_options: {}, _mapping: {}, _ui: {x: x ?? 0, y: y ?? 0}};
+        const node = {id, subsystem, next: [], prev: [], condition: [], _process_options: iteration ? {for_each:true} : {}, _mapping: {}, _ui: {x: x ?? 0, y: y ?? 0}};
         this.nodes.set(id, node);
         this.renderNode(node);
         if (x === undefined && y === undefined) {
@@ -172,7 +174,13 @@ export class FlowEditor {
         this.element(id)?.classList.add('is-selected');
         this.onSelectionChange(this.nodes.get(id) ?? null);
     }
-    updateNode(id, patch) { Object.assign(this.nodes.get(id), patch); }
+    updateNode(id, patch) {
+        const node = Object.assign(this.nodes.get(id), patch);
+        if (node.subsystem === 'run-workflow' && patch._process_options) {
+            this.updateNodeTitle(node);
+            this.renderConnections();
+        }
+    }
     inputNode() {
         const roots = [...this.nodes.values()].filter(node => !node.prev.length);
         return roots.find(node => node.subsystem === 'start') ?? (roots.length === 1 ? roots[0] : null);
@@ -208,6 +216,7 @@ export class FlowEditor {
         this.ancestors(id).forEach(ancestor => {
             const node = this.nodes.get(ancestor);
             const fields = this.subsystems.find(s => s.id === node.subsystem)?.out_fields ?? {};
+            if (node.subsystem === 'run-workflow' && node._process_options.for_each) { paths.add(ancestor + '.results'); }
             Object.entries(fields).forEach(([key, label]) => paths.add(ancestor + '.' + (Array.isArray(fields) ? label : key)));
             Object.keys(node._process_options.map ?? {}).forEach(key => paths.add(ancestor + '.' + key));
         });
@@ -369,13 +378,28 @@ export class FlowEditor {
             field.classList.toggle('text-rose-700', field.dataset.count === 'errors' && count > 0);
         }
     }
+    nodeTitle(node) {
+        if (node._ui.label) { return node._ui.label; }
+        const operation = this.subsystems.find(s => s.id === node.subsystem);
+        if (node.subsystem === 'run-workflow') {
+            const options = node._process_options;
+            return operation?.options.flow_id?.choices[options.flow_id] || (options.for_each ? 'Итерация' : 'Подпроцесс');
+        }
+        return operation?.name ?? node.subsystem;
+    }
+    updateNodeTitle(node, el = this.element(node.id)) {
+        const operation = this.subsystems.find(s => s.id === node.subsystem);
+        const linked = node.subsystem === 'run-workflow' && (node._ui.label || node._process_options.flow_id);
+        const caption = linked ? (node._process_options.for_each ? 'Итерация' : 'Подпроцесс') : operation?.module.name;
+        el.querySelector('.wf-node-module').textContent = node._ui.importReview ? 'Требует настройки' : (caption ?? 'Модуль недоступен');
+        el.querySelector('strong').textContent = this.nodeTitle(node);
+    }
     renderNode(node) {
         const el = document.createElement('div');
         el.id = 'node-' + node.id;
         el.tabIndex = 0;
         el.className = 'node wf-node absolute wrap-anywhere';
         el.dataset.kind = ['start','condition'].includes(node.subsystem) ? node.subsystem : 'action';
-        const operation = this.subsystems.find(s => s.id === node.subsystem);
         el.innerHTML = `<span class="wf-node-module"></span>
             <div class="wf-node-header"><strong></strong><button type="button" class="node-del" aria-label="Удалить блок">×</button></div>
             <div class="flex items-center justify-between gap-1"><small></small><button type="button" class="node-connect shrink-0">Связать →</button></div>
@@ -385,8 +409,7 @@ export class FlowEditor {
                 <div title="Вошли в узел за всё время"><dt>Всего</dt><dd data-count="total"></dd></div>
                 <div title="Запуски, завершившиеся ошибкой в этом блоке за всё время"><dt>Ошибки</dt><dd data-count="errors"></dd></div>
             </dl>`;
-        el.querySelector('.wf-node-module').textContent = node._ui.importReview ? 'Требует настройки' : (operation?.module.name ?? 'Модуль недоступен');
-        el.querySelector('strong').textContent = node._ui.label || (operation?.name ?? node.subsystem);
+        this.updateNodeTitle(node, el);
         el.querySelector('small').textContent = node.id;
         this.updateNodeStatistics(el, node.id);
         el.style.left = node._ui.x + 'px';

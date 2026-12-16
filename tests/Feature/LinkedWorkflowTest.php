@@ -3,11 +3,15 @@
 use App\Billing\BillingOrder;
 use App\Billing\Tariff;
 use App\Models\User;
+use App\Workflows\ConveyorModule;
+use App\Workflows\WorkflowRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
+use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
+use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request as EventRequest;
 
 uses(RefreshDatabase::class);
 
@@ -28,6 +32,114 @@ function callFlow(Flow $target, string $id = 'call'): array
 {
     return ['id' => $id, 'subsystem' => 'run-workflow', '_process_options' => ['flow_id' => $target->id]];
 }
+
+function callEach(Flow $target): array
+{
+    $node = callFlow($target);
+    $node['_process_options']['for_each'] = true;
+
+    return $node;
+}
+
+test('a subprocess iterates mapped inputs in order as a single parent step', function () {
+    $child = saveLinkedFlow('One file', [
+        'start' => ['id' => 'start', 'subsystem' => 'start', 'next' => ['out']],
+        'out' => ['id' => 'out', 'subsystem' => 'condition'],
+    ]);
+    $nodes = [
+        'call' => callEach($child) + ['_mapping' => ['original.files' => 'items', 'original.key' => 'issue_key'], 'next' => ['end']],
+        'end' => ['id' => 'end', 'subsystem' => 'condition', '_mapping' => ['call.results' => 'uploads']],
+    ];
+    $parent = saveLinkedFlow('Ticket', $nodes);
+    $input = ['files' => [['url' => 'one'], ['url' => 'two']], 'key' => 'J-1', 'extra' => true];
+    $samples = ['call' => ['results' => ['simulated']]];
+    $this->postJson(route('flows.preview'), compact('nodes', 'input', 'samples'))
+        ->assertOk()->assertJsonPath('output.uploads', ['simulated'])->assertJsonPath('steps.0.simulated', true);
+    $this->assertDatabaseCount('workflow_runs', 0);
+    $run = $this->postJson(route('flows.run', $parent), compact('input'))->assertOk()->assertJsonPath('status', 'success')
+        ->assertJsonCount(2, 'steps')->assertJsonPath('output.uploads', [
+            ['item' => ['url' => 'one'], 'index' => 0, 'issue_key' => 'J-1'],
+            ['item' => ['url' => 'two'], 'index' => 1, 'issue_key' => 'J-1'],
+        ]);
+    $ids = $run->json('steps.0.child_run_ids');
+    expect(array_unique($ids))->toHaveCount(2);
+    $this->getJson(route('flows.runs', $parent))->assertJsonPath('0.steps.0', ['id' => 'call', 'child_run_ids' => $ids]);
+    expect(DB::table('workflow_runs')->where('flow_id', $child->id)->whereIn('id', $ids)->count())->toBe(2);
+    $this->assertDatabaseCount('billing_usage', 4);
+});
+
+test('an empty list skips children and invalid lists fail before any child starts', function () {
+    $child = saveLinkedFlow('Child', ['start' => ['id' => 'start', 'subsystem' => 'start']]);
+    $nodes = ['call' => callEach($child)];
+    $parent = saveLinkedFlow('Parent', $nodes);
+    $url = route('flows.run', $parent);
+    $this->postJson(route('flows.preview'), ['nodes' => $nodes, 'input' => ['items' => []]])->assertJsonPath('output.results', []);
+    $this->postJson($url, ['input' => ['items' => []]])->assertJsonPath('output.results', [])->assertJsonPath('steps.0.child_run_ids', []);
+    foreach ([[], ['items' => 'bad'], ['items' => ['url' => 'bad']], ['items' => range(0, WorkflowRunner::MAX_ITERATIONS)]] as $input) {
+        $this->postJson($url, compact('input'))->assertJsonPath('status', 'failed')
+            ->assertJsonPath('steps.0.error', fn (string $error) => str_contains($error, 'items'));
+    }
+    $this->assertDatabaseMissing('workflow_runs', ['flow_id' => $child->id]);
+});
+
+test('iteration failures stop or preserve successful results according to the block setting', function (string $mode, ?array $expected) {
+    config(['workflows.integration_operators' => [$this->owner->uuid]]);
+    Http::fake(['https://example.test/file' => Http::response([], 500)]);
+    $child = saveLinkedFlow('Child', [
+        'if' => ['id' => 'if', 'subsystem' => 'condition', 'next' => ['fail'], 'condition' => [
+            ['field' => 'original.item', 'operation' => '=', 'value1' => 'bad', 'result' => ['fail']],
+        ]],
+        'fail' => ['id' => 'fail', 'subsystem' => 'send-data', '_process_options' => ['url' => 'https://example.test/file', 'method' => 'GET']],
+    ]);
+    $call = callEach($child);
+    $call['_process_options'] += ['result_path' => 'item', 'on_item_error' => $mode];
+    $parent = saveLinkedFlow('Parent', [
+        'call' => $call + ['next' => ['error'], 'condition' => [['operation' => 'on-error', 'result' => ['error']]]],
+        'error' => ['id' => 'error', 'subsystem' => 'condition'],
+    ]);
+    $run = $this->postJson(route('flows.run', $parent), ['input' => ['items' => ['ok', 'bad', 'last']]])
+        ->assertJsonPath('status', 'success')->assertJsonPath('steps.0.failed_indices', [1]);
+    $this->getJson(route('flows.runs', $parent))->assertJsonPath('0.steps.0.failed_indices', [1]);
+    if ($mode === 'stop') {
+        $run->assertJsonPath('steps.0.handled', true)->assertJsonCount(2, 'steps.0.child_run_ids')->assertJsonPath('steps.1.id', 'error')
+            ->assertJsonPath('output.error_message', fn (string $error) => str_contains($error, 'Элемент 2'));
+        $this->assertDatabaseCount('workflow_runs', 3);
+    } else {
+        $run->assertJsonCount(1, 'steps')->assertJsonCount(3, 'steps.0.child_run_ids')->assertJsonPath('output.results', $expected);
+        $this->assertDatabaseCount('workflow_runs', 4);
+    }
+})->with([
+    ['stop', null], ['continue', ['ok', null, 'last']], ['skip', ['ok', 'last']],
+]);
+
+test('invalid iteration options cannot be published', function () {
+    $child = saveLinkedFlow('Child', ['start' => ['id' => 'start', 'subsystem' => 'start']]);
+    foreach (['for_each' => 'true', 'on_item_error' => 'unknown', 'result_path' => 'result..id'] as $key => $value) {
+        $node = callEach($child);
+        $node['_process_options'][$key] = $value;
+        $this->post(route('flows.store'), ['name' => 'Bad', 'is_active' => 1, 'flow_data' => json_encode(['call' => $node])])
+            ->assertSessionHasErrors('flow_data');
+    }
+    $this->assertDatabaseCount('flow', 1);
+});
+
+test('new iteration schemas suggest the item and zero-based index as inputs', function () {
+    $this->get(route('flows.create', ['iteration' => 1]))->assertOk()
+        ->assertViewHas('initial', fn ($nodes) => json_decode($nodes['start']['_ui']['inputTemplate'], true) === ['item' => '', 'index' => 0]);
+});
+
+test('the conveyor collects the selected field of each subprocess result', function () {
+    $child = saveLinkedFlow('Child', ['start' => ['id' => 'start', 'subsystem' => 'start']]);
+    $node = callEach($child);
+    $node['_process_options']['result_path'] = 'item.file';
+    $parent = saveLinkedFlow('Parent', ['call' => $node]);
+    $config = ProcessOptions::findOrFail($parent->data['call']['subsystem']);
+    $event = new EventRequest;
+    $event->setCurrentStep($parent->id, 'call');
+    $event->setData(['items' => [['file' => 'a'], ['file' => 'b']]]);
+    expect(app(ConveyorModule::class)->process($event, $config))->toBeNull()
+        ->and($event->getData())->toBe(['results' => ['a', 'b']]);
+});
 
 test('a linked process receives mapped input and returns its output to the parent', function (string $source) {
     $child = saveLinkedFlow('Child', ['tag' => ['id' => 'tag', 'subsystem' => 'default-values', '_process_options' => ['map' => ['tag' => 'done']]]]);

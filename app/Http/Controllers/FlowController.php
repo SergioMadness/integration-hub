@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
@@ -43,14 +44,24 @@ class FlowController extends Controller
         $id = $request->query('template');
         abort_if($id !== null && ! is_string($id), 404);
         $selectedTemplate = filled($id) ? WorkflowTemplate::findOrFail($id) : null;
+        $editing = $selectedTemplate?->only('name', 'is_active', 'is_default');
+        $initial = $selectedTemplate?->nodes;
+        if (! $selectedTemplate && $request->query('iteration') === 'jira') {
+            $editing = ['name' => 'Вложения Jira'];
+            $initial = File::json(resource_path('workflows/jira-attachment.json'), JSON_THROW_ON_ERROR);
+        } elseif (! $selectedTemplate) {
+            $start = ['x' => 48, 'y' => 84];
+            if ($request->boolean('iteration')) {
+                $start['inputTemplate'] = json_encode(['item' => '', 'index' => 0]);
+            }
+            $initial = ['start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => $start]];
+        }
 
         return view('flows.create', [
             'templates' => WorkflowTemplate::orderBy('name')->get(['id', 'name', 'description']),
             'selectedTemplate' => $selectedTemplate,
-            'editing' => $selectedTemplate?->only('name', 'is_active', 'is_default'),
-            'initial' => $selectedTemplate?->nodes ?? [
-                'start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => ['x' => 48, 'y' => 84]],
-            ],
+            'editing' => $editing,
+            'initial' => $initial,
         ]);
     }
 

@@ -4,7 +4,7 @@
         <div class="space-y-4">
             <div>
                 <p class="mb-1 text-xs font-medium text-indigo-700" x-text="subsystem(selectedNode.subsystem)?.module.name ?? 'Модуль недоступен'"></p>
-                <h2 class="font-semibold" x-text="subsystem(selectedNode.subsystem)?.name ?? selectedNode.subsystem"></h2>
+                <h2 class="font-semibold" x-text="iterating ? 'Итерация' : subsystem(selectedNode.subsystem)?.name ?? selectedNode.subsystem"></h2>
                 <p class="mt-1 break-all font-mono text-xs text-slate-500" x-text="selectedNode.id"></p>
                 <label class="mt-3 block text-xs">Название на схеме<input class="wf-input mt-1" maxlength="80" :value="selectedNode._ui.label ?? ''" @input="setLabel($event.target.value)" :placeholder="subsystem(selectedNode.subsystem)?.name"></label>
             </div>
@@ -28,6 +28,26 @@
             <template x-if="isInputNode(selectedNode.id)">
                 <button type="button" class="wf-secondary" @click="openFields(null, 'Поля формы запуска')">Настроить поля запуска</button>
             </template>
+            @unless(isset($managedTemplate))
+                <template x-if="selectedNode.id === 'it_attach' && selectedNode.subsystem === 'jira-attach-files' && Object.values(selectedNode._mapping).includes('files')">
+                    <details class="rounded-md border border-slate-200 p-2 text-xs" x-data="{ child: '' }">
+                        <summary class="cursor-pointer font-medium text-indigo-700">Заменить на итерацию</summary>
+                        <p class="mt-2 text-slate-600">Для каждого файла запустится подпроцесс. Настройте в нём то же подключение Jira и разрешённые хосты, затем опубликуйте.</p>
+                        <div class="my-2 flex flex-wrap gap-2 text-indigo-700">
+                            <a target="_blank" rel="noopener" href="{{ route('flows.create', ['iteration' => 'jira', 'node' => 'upload']) }}">Создать «Вложения Jira» ↗</a>
+                            <button type="button" @click="refreshFlows()">Обновить список</button>
+                        </div>
+                        <p class="text-rose-700" role="status" x-text="flowError"></p>
+                        <select class="wf-input" x-model="child" aria-label="Подпроцесс для вложений">
+                            <option value="">Выберите процесс</option>
+                            <template x-for="[id, name] in Object.entries(flowChoices ?? subsystem('run-workflow').options.flow_id.choices)" :key="id">
+                                <option :value="id" x-text="name"></option>
+                            </template>
+                        </select>
+                        <button type="button" class="wf-secondary mt-2 disabled:opacity-50" :disabled="!child" @click="useAttachmentIteration(child)">Заменить блок</button>
+                    </details>
+                </template>
+            @endunless
             <template x-if="['read-context', 'save-context'].includes(selectedNode.subsystem)">
                 <div class="space-y-1 text-xs text-slate-600">
                     <p>Передайте во входных данных процесса <code>chat_id</code>. Для Telegram также подойдёт <code>message.chat.id</code>. Если у процесса несколько ботов, передавайте и <code>bot_id</code>.</p>
@@ -37,8 +57,10 @@
             </template>
             <template x-for="[key, opt] in Object.entries(subsystem(selectedNode.subsystem)?.options ?? {})" :key="selectedNode.id + ':' + key">
                 <div class="block text-xs font-medium"
-                     x-show="selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || @js(isset($managedTemplate)) || !!selectedNode._process_options.connection_id)"
+                     x-show="selectedNode.subsystem === 'run-workflow' ? iterating || !['result_path', 'on_item_error'].includes(key)
+                         : selectedNode.subsystem !== 'send-data' || (key !== 'url' || !selectedNode._process_options.connection_id) && (key !== 'path' || @js(isset($managedTemplate)) || !!selectedNode._process_options.connection_id)"
                      x-data="{
+                    get choices() { return key === 'flow_id' ? (flowChoices ?? opt.choices) : opt.choices },
                     get title() { return key === 'map' ? (selectedNode.subsystem === 'mapper' ? 'Замена значений' : 'Значения по умолчанию') : opt.name ?? key },
                     get inputType() { return opt.type === 'integer' ? 'number' : opt.type === 'password' || /token|hook|password/i.test(key) ? 'password' : 'text' }
                 }">
@@ -113,16 +135,38 @@
                     <template x-if="opt.type === 'select'">
                         <select class="wf-input mt-1" :id="'option-' + key" @change="setOption(key, $event.target.value)">
                             <template x-if="opt.placeholder">
-                                <option value="" disabled :selected="!Object.hasOwn(opt.choices, selectedNode._process_options[key])"
-                                    x-text="selectedNode._process_options[key] && !Object.hasOwn(opt.choices, selectedNode._process_options[key]) ? 'Процесс недоступен' : opt.placeholder"></option>
+                                <option value="" disabled :selected="!Object.hasOwn(choices, selectedNode._process_options[key])"
+                                    x-text="selectedNode._process_options[key] && !Object.hasOwn(choices, selectedNode._process_options[key]) ? 'Процесс недоступен' : opt.placeholder"></option>
                             </template>
-                            <template x-for="[value, label] in Object.entries(opt.choices)" :key="value">
+                            <template x-for="[value, label] in Object.entries(choices)" :key="value">
                                 <option :value="value" :selected="value === (selectedNode._process_options[key] ?? opt.default)" x-text="label"></option>
                             </template>
                         </select>
                     </template>
-                    <template x-if="selectedNode.subsystem === 'run-workflow'">
-                        <p class="mt-1 text-slate-500" x-text="Object.keys(opt.choices).length ? 'Шаг передаст входные данные активному процессу и вернёт его результат.' : 'Создайте и сохраните другой процесс, чтобы выбрать его здесь.'"></p>
+                    <template x-if="selectedNode.subsystem === 'run-workflow' && key === 'flow_id'">
+                        <div class="mt-2 space-y-2">
+                            <template x-if="Object.hasOwn(choices, selectedNode._process_options.flow_id)">
+                                <a class="block text-indigo-700 hover:underline" target="_blank" rel="noopener"
+                                   :href="@js(route('flows.edit', 'FLOW_ID')).replace('FLOW_ID', selectedNode._process_options.flow_id)">Открыть схему ↗</a>
+                            </template>
+                            <div class="flex flex-wrap gap-x-3 gap-y-1 text-indigo-700">
+                                <a target="_blank" rel="noopener" class="hover:underline"
+                                   :href="iterating ? @js(route('flows.create', ['iteration' => 1])) : @js(route('flows.create'))">Создать ↗</a>
+                                <button type="button" class="hover:underline" @click="refreshFlows()">Обновить список</button>
+                            </div>
+                            <template x-if="iterating && subsystem('jira-attach-files') && !selectedNode._process_options.flow_id">
+                                <div class="rounded-md bg-slate-50 p-2">
+                                    <a target="_blank" rel="noopener" class="text-indigo-700 hover:underline"
+                                       href="{{ route('flows.create', ['iteration' => 'jira', 'node' => 'upload']) }}">Пример «Вложения Jira» ↗</a>
+                                    <p class="mt-1 font-normal text-slate-600">Передайте ссылки в <code>items</code> и ключ задачи в <code>issue_key</code>. Путь к результату — <code>results.0</code>.</p>
+                                </div>
+                            </template>
+                            <p class="text-rose-700" role="status" x-text="flowError"></p>
+                            <p class="font-normal text-slate-600" x-text="selectedNode._process_options.flow_id ? 'Запускается активная опубликованная версия.' : 'После публикации обновите список и выберите процесс.'"></p>
+                        </div>
+                    </template>
+                    <template x-if="iterating && key === 'for_each'">
+                        <p class="mt-1 font-normal text-slate-600">В <code>items</code> можно передать до {{ \App\Workflows\WorkflowRunner::MAX_ITERATIONS }} элементов. Подпроцесс получит <code>item</code>, <code>index</code> (с нуля) и остальные поля. Каждый запуск учитывается в тарифе.</p>
                     </template>
                     <template x-if="opt.type === 'code'">
                         <div>
@@ -148,7 +192,11 @@
                     </template>
                     <template x-if="!['list','array','bool','boolean','select','code','textarea','connection','mcp-tool','amocrm-pipeline','amocrm-stage'].includes(opt.type)">
                         <input class="wf-input mt-1" :id="'option-' + key" :type="inputType" :autocomplete="inputType === 'password' ? 'new-password' : 'off'"
+                               :placeholder="opt.placeholder"
                                :value="selectedNode._process_options[key] ?? ''" @input="setOption(key, $event.target.value)">
+                    </template>
+                    <template x-if="iterating && key === 'result_path'">
+                        <p class="mt-1 font-normal text-slate-600">Ответы по порядку попадут в <code>results</code>. Чтобы взять одно поле из каждого ответа, укажите путь, например <code>results.0</code>.</p>
                     </template>
                 </div>
             </template>

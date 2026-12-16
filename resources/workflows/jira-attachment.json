@@ -1,0 +1,25 @@
+{
+  "start": {
+    "id": "start",
+    "subsystem": "start",
+    "_ui": {
+      "inputTemplate": "{\"item\":\"\",\"index\":0,\"issue_key\":\"\"}",
+      "x": 48,
+      "y": 84
+    },
+    "next": ["upload"]
+  },
+  "upload": {
+    "id": "upload",
+    "subsystem": "jira-attach-files",
+    "_ui": {
+      "label": "Прикрепить файл к задаче",
+      "x": 368,
+      "y": 84
+    },
+    "_mapping": {
+      "original.issue_key": "issue_key",
+      "original.item": "files.0"
+    }
+  }
+}

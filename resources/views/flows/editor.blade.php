@@ -186,7 +186,10 @@
                             · <span x-text="({running:'Выполняется', success:'Завершён', failed:'Ошибка'})[run.status]"></span>
                             · <span x-text="run.flow_version ? 'Версия ' + run.flow_version : 'Версия не записана'"></span>
                         </summary>
-                        <p class="mt-2 break-words font-mono text-xs" x-text="run.steps.map(s => s.id).join(' → ')"></p>
+                        <p class="mt-2 break-words font-mono text-xs" x-text="run.steps.map(s => s.child_run_ids ? s.id + ' × ' + s.child_run_ids.length : s.id).join(' → ')"></p>
+                        <template x-for="step in run.steps.filter(s => s.failed_indices?.length)" :key="step.id">
+                            <p class="mt-1 text-xs text-amber-800" x-text="step.id + ' · Ошибки на элементах ' + step.failed_indices.map(i => i + 1).join(', ')"></p>
+                        </template>
                         <p class="mt-1 text-rose-700" x-text="run.steps.find(s => s.error)?.error"></p>
                     </details>
                 </template>

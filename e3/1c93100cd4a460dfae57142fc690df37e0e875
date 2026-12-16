@@ -1,0 +1,99 @@
+resources/views/flows/editor.blade.php
+  s_1b046061b2550b::t_f254a1ec1e7054 109
+  s_1b046061b2550b::t_5662ff3a0d7e52 108
+  s_1b046061b2550b::t_698b90838ba406 9-11,90-91,106,158
+  s_1b046061b2550b::t_269144449d7169 110-130,132-148
+resources/views/flows/_diagram.blade.php
+  s_1b046061b2550b::t_5662ff3a0d7e52 1-37
+resources/js/flow-editor/Subflows.js
+  s_1b046061b2550b::t_79cafd3d987643 200,203-205,269,278
+  s_1b046061b2550b::t_e83e96f8ec561b 18-26,58,76,97-103,107-108,135,266,268,271
+  s_1b046061b2550b::t_7301a364d57745 1-13,27-56,59-75,77-88,90-96,104-106,109-134,136-184,187-199,201-202,206-265,267,270,272-277,279-305
+  s_1b046061b2550b::t_f254a1ec1e7054 14-17,57,89,185-186
+resources/views/flows/_properties.blade.php
+  s_1b046061b2550b::t_698b90838ba406 2-6,225
+resources/js/flow-editor/panel.js
+  s_1b046061b2550b::t_f254a1ec1e7054 77
+  s_1b046061b2550b::t_5662ff3a0d7e52 6-7,14,29-32,44-47,51,56,73,78-79,87,100,107-110,129,191,193-194,196-197,224,227,234,241,243,260-261,293,299,310,329,334,368
+  s_1b046061b2550b::t_8cffcfd69ce27f 34-37
+app/Http/Controllers/FlowController.php
+  s_1b046061b2550b::t_c3d88f3aebb699 7,54
+routes/panel.php
+  s_1b046061b2550b::t_c3d88f3aebb699 13,42-44
+resources/css/app.css
+  s_1b046061b2550b::t_79cafd3d987643 104-105
+  s_1b046061b2550b::t_2d717f1e3ca491 89,93-103,106-118,120-122
+  s_1b046061b2550b::t_f254a1ec1e7054 92,119
+  s_1b046061b2550b::t_e83e96f8ec561b 90-91
+resources/js/flow-editor/CanvasNavigation.js
+  s_1b046061b2550b::t_7a5f3c4f3b10ca 25,29-30,41,48,50,52-53,56-57,95-96,120-122,153-154,159
+resources/js/flow-editor/FlowEditor.js
+  s_1b046061b2550b::t_f254a1ec1e7054 144,201,306
+  s_1b046061b2550b::t_79cafd3d987643 116-120
+  s_1b046061b2550b::t_f4f5cf6fa639b6 5,14-19,28,35-37,42-43,46,50,54-72,91,111,125,127,137,177-178,184,191,195,207,211,219,232,303-304,317,319,436,440,464,469,476-477,524,534-535,546,554,569
+  s_1b046061b2550b::t_9b3c08384e6d22 415,572
+tests/Unit/flow-layout.test.js
+  s_1b046061b2550b::t_712277190a375c 3,20-42
+resources/js/flow-editor/layout.js
+  s_1b046061b2550b::t_79cafd3d987643 7,10,22,24-27
+  s_1b046061b2550b::t_9b3c08384e6d22 5-6,8-9,11,15-21,23,28-29
+  s_1b046061b2550b::t_f254a1ec1e7054 12-14
+app/Workflows/WorkflowDefinitions.php
+  s_1b046061b2550b::t_c3d88f3aebb699 26-35
+tests/Feature/FlowDiagramTest.php
+  s_1b046061b2550b::t_6584c19512e87e 3-50
+app/Http/Controllers/FlowDiagramController.php
+  s_1b046061b2550b::t_ac59a0379588b8 5-64
+resources/js/flow-editor/index.js
+  s_1b046061b2550b::t_9b3c08384e6d22 2,16,30,32-39,41-44,46-47,77,193-197
+  s_1b046061b2550b::t_e83e96f8ec561b 40,45
+resources/js/flow-editor/preview.js
+  s_1b046061b2550b::t_79cafd3d987643 33,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "e31c93100cd4a460dfae57142fc690df37e0e875",
+  "prompts": {},
+  "sessions": {
+    "s_1b046061b2550b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eca-925f-7b41-b706-8e403225dafe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 130448,
+          "output_tokens": 41436,
+          "cache_read_tokens": 10499521,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 86,
+          "turns": 2,
+          "ai_wall_ms": 1098418,
+          "first_ts": "2026-12-16T13:07:02.147Z",
+          "last_ts": "2026-12-16T13:36:57.231Z",
+          "session_total_output_tokens": 100364
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 84,
+          "result_chars": 334702,
+          "result_input_tokens": 129634,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 40727
+        }
+      ],
+      "accepted_lines": 767,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "84cb1916-2123-4a4a-bdae-204439676f0a"
+}

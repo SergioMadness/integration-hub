@@ -15,6 +15,7 @@ use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request as EventRequest;
 use professionalweb\IntegrationHub\Mapper\Interfaces\MapperSubsystem;
 use professionalweb\IntegrationHub\SendData\Services\ConnectedRequest;
+use professionalweb\IntegrationHub\Supervisor\Services\WorkflowFields;
 
 class WorkflowModule
 {
@@ -22,16 +23,7 @@ class WorkflowModule
     {
         $type = $config->getSubsystemId();
         if ($type === 'set-fields') {
-            $options = $config->getOptions();
-            $result = ($options['keep_input'] ?? false) ? $payload : [];
-            foreach ($options['sources'] ?? [] as $field => $source) {
-                Arr::set($result, $field, Arr::get($payload, $source));
-            }
-            foreach ($options['values'] ?? [] as $field => $value) {
-                Arr::set($result, $field, $value);
-            }
-
-            return $result;
+            return WorkflowFields::assign($config->getOptions(), $payload);
         }
         if (in_array($type, ['default-values', 'mapper'], true)) {
             $handler = app($type === 'default-values' ? DefaultValuesSubsystem::class : MapperSubsystem::class);

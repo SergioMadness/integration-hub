@@ -14,6 +14,7 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Services\Subs
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
 use professionalweb\IntegrationHub\SendData\Services\ConnectedRequest;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 use RuntimeException;
 
 class WorkflowDefinitions
@@ -172,29 +173,12 @@ class WorkflowDefinitions
             if (! isset($catalog[$type])) {
                 WorkflowGraph::invalid("Для блока «{$id}» недоступен модуль «{$type}».");
             }
-            if ($type === 'start' && $id !== $graph->start) {
-                WorkflowGraph::invalid('Блок входных данных должен находиться в начале схемы.');
-            }
             $options = $node['_process_options'] ?? [];
-            $mapping = $node['_mapping'] ?? [];
-            if (! is_array($options) || ! is_array($mapping)) {
-                WorkflowGraph::invalid("Проверьте настройки блока «{$id}».");
-            }
             if ($forTemplate && array_any(self::PERSONAL_OPTIONS, fn (string $key): bool => filled($options[$key] ?? null))) {
                 WorkflowGraph::invalid("В блоке «{$id}» реквизиты, подключения и дочерние процессы выбираются в личной копии.");
             }
-            if ($type === 'run-workflow') {
-                if (! $forTemplate && ! Str::isUuid($options['flow_id'] ?? null)) {
-                    WorkflowGraph::invalid("Выберите дочерний процесс для блока «{$id}».");
-                }
-                if (! is_bool($options['for_each'] ?? false)
-                    || ! in_array($options['on_item_error'] ?? 'stop', array_keys($catalog[$type]['options']['on_item_error']['choices']), true)) {
-                    WorkflowGraph::invalid("Проверьте режим вызова подпроцесса в блоке «{$id}».");
-                }
-                $path = $options['result_path'] ?? '';
-                if ($path !== '' && ! WorkflowGraph::fieldPath($path)) {
-                    WorkflowGraph::invalid("Укажите корректный путь к результату подпроцесса в блоке «{$id}».");
-                }
+            if (! $forTemplate && $type === 'run-workflow' && ! Str::isUuid($options['flow_id'] ?? null)) {
+                WorkflowGraph::invalid("Выберите дочерний процесс для блока «{$id}».");
             }
             if ($type === 'telegram-send' && isset($options['message_template']) && ! is_string($options['message_template'])) {
                 WorkflowGraph::invalid("Шаблон сообщения блока «{$id}» должен быть текстом.");
@@ -224,24 +208,6 @@ class WorkflowDefinitions
                     WorkflowGraph::invalid("Параметр «{$key}» блока «{$id}» должен содержать объект или массив JSON.");
                 }
             }
-            foreach ($mapping as $source => $destination) {
-                if (! WorkflowGraph::fieldPath($source) || ! array_all((array) $destination, fn ($path): bool => $path === '' || WorkflowGraph::fieldPath($path))
-                    || (! is_string($destination) && (! is_array($destination) || ! array_is_list($destination)))) {
-                    WorkflowGraph::invalid("Укажите пути полей в сопоставлении блока «{$id}».");
-                }
-            }
-            if ($type === 'set-fields') {
-                foreach ($options['sources'] ?? [] as $field => $source) {
-                    if (! WorkflowGraph::fieldPath($field) || ! WorkflowGraph::fieldPath($source)) {
-                        WorkflowGraph::invalid("Проверьте пути копируемых полей в блоке «{$id}».");
-                    }
-                }
-                foreach (array_keys($options['values'] ?? []) as $field) {
-                    if (! WorkflowGraph::fieldPath($field)) {
-                        WorkflowGraph::invalid("Проверьте имена полей в блоке «{$id}».");
-                    }
-                }
-            }
         }
 
         return $graph;
@@ -253,16 +219,8 @@ class WorkflowDefinitions
         $nodes = $flow->data ?? [];
         $ids = array_filter(array_column($nodes, 'subsystem'), fn ($id): bool => is_string($id) && Str::isUuid($id));
         $options = ProcessOptions::where('owner_id', $flow->owner_id)->whereIn('id', $ids)->get()->keyBy('id');
-        foreach ($nodes as &$node) {
-            $config = $options->get($node['subsystem'] ?? '');
-            if ($config) {
-                $node['subsystem'] = $config->subsystem_id;
-                $node['_process_options'] = $config->options;
-                $node['_mapping'] = ($node['_auto_mapping'] ?? false) ? [] : $config->mapping;
-            }
-        }
 
-        return $nodes;
+        return WorkflowGraph::resolveOptions($nodes, $options->all());
     }
 
     /** Write the executor's UUID-based representation while the publication holds the flow lock. */

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 use Ramsey\Uuid\Uuid;
 
 final class EscalationWorkflow

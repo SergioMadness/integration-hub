@@ -9,6 +9,7 @@ use professionalweb\IntegrationHub\Connections\ExternalConnection;
 use professionalweb\IntegrationHub\GoogleDocs\GoogleDocsOperation;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\Messenger\SlackOperation;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 use professionalweb\IntegrationHub\YandexMetrika\MetrikaOperation;
 
 class WorkflowIntegrationAccess

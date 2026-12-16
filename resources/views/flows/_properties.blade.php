@@ -166,7 +166,7 @@
                         </div>
                     </template>
                     <template x-if="iterating && key === 'for_each'">
-                        <p class="mt-1 font-normal text-slate-600">В <code>items</code> можно передать до {{ \App\Workflows\WorkflowRunner::MAX_ITERATIONS }} элементов. Подпроцесс получит <code>item</code>, <code>index</code> (с нуля) и остальные поля. Каждый запуск учитывается в тарифе.</p>
+                        <p class="mt-1 font-normal text-slate-600">В <code>items</code> можно передать до {{ \professionalweb\IntegrationHub\Supervisor\Models\IterationOptions::MAX_ITEMS }} элементов. Подпроцесс получит <code>item</code>, <code>index</code> (с нуля) и остальные поля. Каждый запуск учитывается в тарифе.</p>
                     </template>
                     <template x-if="opt.type === 'code'">
                         <div>

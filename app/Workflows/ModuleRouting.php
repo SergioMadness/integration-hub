@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
+use professionalweb\IntegrationHub\Supervisor\Exceptions\StepFailure;
 use Throwable;
 
 class ModuleRouting

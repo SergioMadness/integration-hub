@@ -10,6 +10,7 @@ use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions as StoredOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
 class DeploymentSupervisor implements Supervisor
 {

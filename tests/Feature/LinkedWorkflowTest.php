@@ -4,7 +4,6 @@ use App\Billing\BillingOrder;
 use App\Billing\Tariff;
 use App\Models\User;
 use App\Workflows\ConveyorModule;
-use App\Workflows\WorkflowRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -12,6 +11,7 @@ use Illuminate\Support\Str;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request as EventRequest;
+use professionalweb\IntegrationHub\Supervisor\Models\IterationOptions;
 
 uses(RefreshDatabase::class);
 
@@ -75,7 +75,7 @@ test('an empty list skips children and invalid lists fail before any child start
     $url = route('flows.run', $parent);
     $this->postJson(route('flows.preview'), ['nodes' => $nodes, 'input' => ['items' => []]])->assertJsonPath('output.results', []);
     $this->postJson($url, ['input' => ['items' => []]])->assertJsonPath('output.results', [])->assertJsonPath('steps.0.child_run_ids', []);
-    foreach ([[], ['items' => 'bad'], ['items' => ['url' => 'bad']], ['items' => range(0, WorkflowRunner::MAX_ITERATIONS)]] as $input) {
+    foreach ([[], ['items' => 'bad'], ['items' => ['url' => 'bad']], ['items' => range(0, IterationOptions::MAX_ITEMS)]] as $input) {
         $this->postJson($url, compact('input'))->assertJsonPath('status', 'failed')
             ->assertJsonPath('steps.0.error', fn (string $error) => str_contains($error, 'items'));
     }

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\WorkflowTemplate;
 use App\Workflows\EscalationWorkflow;
-use App\Workflows\WorkflowGraph;
 use App\Workflows\WorkflowPublications;
 use App\Workflows\WorkflowSchedule;
 use Cron\CronExpression;
@@ -19,6 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
 class FlowController extends Controller
 {

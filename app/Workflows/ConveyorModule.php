@@ -7,6 +7,8 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
+use professionalweb\IntegrationHub\Supervisor\Exceptions\StepFailure;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 use Throwable;
 
 class ConveyorModule

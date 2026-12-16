@@ -2,7 +2,7 @@
 
 namespace App\Workflows\Imports;
 
-use App\Workflows\WorkflowGraph;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
 final class N8nImport
 {

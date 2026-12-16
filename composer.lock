@@ -4213,7 +4213,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-mcp-server.git",
-                "reference": "7f51325cfb9b5f799ea269add523ec3b39257b72"
+                "reference": "97a798a4e65174e5d0fe36d6798291aafa211e0b"
             },
             "require": {
                 "guzzlehttp/psr7": "^2.7",
@@ -4221,7 +4221,8 @@
                 "mcp/sdk": "^0.10.0",
                 "php": ">=8.4",
                 "professionalweb/integration-hub-connections": "dev-develop",
-                "professionalweb/integration-hub-db": "dev-develop"
+                "professionalweb/integration-hub-db": "dev-develop",
+                "professionalweb/integration-hub-supervisor": "dev-develop"
             },
             "default-branch": true,
             "type": "library",
@@ -4241,7 +4242,7 @@
                 "MIT"
             ],
             "description": "Personal Streamable HTTP MCP server for the Integration Hub workflow editor",
-            "time": "2026-12-14T12:14:05+00:00"
+            "time": "2026-12-16T13:01:12+00:00"
         },
         {
             "name": "professionalweb/integration-hub-messenger",
@@ -4338,7 +4339,7 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:SergioMadness/integration-hub-supervisor.git",
-                "reference": "eab128856afc89eb4ce8c4872b73dbefef6a4e98"
+                "reference": "0f0c5ebf9f8c27695d4c39c01bcee4e585611039"
             },
             "require": {
                 "php": ">=8.4",
@@ -4374,7 +4375,7 @@
                 "proxy",
                 "supervisor"
             ],
-            "time": "2026-12-08T13:39:56+00:00"
+            "time": "2026-12-16T13:04:37+00:00"
         },
         {
             "name": "professionalweb/integration-hub-value-mapper",

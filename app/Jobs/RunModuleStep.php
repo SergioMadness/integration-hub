@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Workflows\ModuleRouting;
-use App\Workflows\StepFailure;
 use App\Workflows\WorkflowModule;
 use DomainException;
 use Illuminate\Bus\Queueable;
@@ -13,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Crypt;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
+use professionalweb\IntegrationHub\Supervisor\Exceptions\StepFailure;
 use Throwable;
 
 class RunModuleStep implements ShouldBeEncrypted, ShouldQueue

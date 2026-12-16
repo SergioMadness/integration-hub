@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Workflows\ConveyorDeliveries;
 use App\Workflows\DeploymentSupervisor;
+use App\Workflows\McpWorkflows;
 use App\Workflows\SupervisorModuleDispatcher;
 use DomainException;
 use Illuminate\Auth\Access\Response;
@@ -19,6 +20,7 @@ use Illuminate\Support\ServiceProvider;
 use professionalweb\IntegrationHub\Connections\ConnectionNetwork;
 use professionalweb\IntegrationHub\Connections\ExternalConnection;
 use professionalweb\IntegrationHub\IntegrationHubAggregation\Models\db\Aggregation;
+use professionalweb\IntegrationHub\McpServer\Interfaces\WorkflowHost;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Dispatcher;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
 use professionalweb\IntegrationHub\ValueMapper\Models\ValueMap;
@@ -32,6 +34,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        if (interface_exists(WorkflowHost::class)) {
+            $this->app->bind(WorkflowHost::class, McpWorkflows::class);
+        }
         if (config('deployment.enabled')) {
             $this->app->extend(Dispatcher::class, fn () => $this->app->make(SupervisorModuleDispatcher::class));
             $this->app->extend(Supervisor::class, fn (Supervisor $supervisor) => new DeploymentSupervisor($supervisor, $this->app->make(ConveyorDeliveries::class)));

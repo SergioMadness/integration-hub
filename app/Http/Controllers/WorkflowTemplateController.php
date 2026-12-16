@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\WorkflowTemplate;
 use App\Workflows\WorkflowDefinitions;
-use App\Workflows\WorkflowGraph;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
 class WorkflowTemplateController extends Controller
 {

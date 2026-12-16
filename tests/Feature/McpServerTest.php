@@ -227,6 +227,32 @@ test('MCP reports a failed step without exposing run payloads and never executes
     $this->assertDatabaseCount('workflow_runs', 1);
 });
 
+test('MCP shows a single iteration step with child runs and failed indices without exposing the items', function () {
+    $token = hubToken(User::factory()->create());
+    $publish = function (string $name, array $nodes) use ($token): string {
+        $id = hubTool($token, 'create_workflow', compact('name', 'nodes'))->json('result.structuredContent.flow_id');
+        hubTool($token, 'publish_workflow', ['flow_id' => $id, 'editor_revision' => 1, 'is_active' => true])
+            ->assertJsonPath('result.structuredContent.published_active', true);
+
+        return $id;
+    };
+    $child = $publish('File', hubGraph());
+    $parent = $publish('Attachments', [
+        'files' => ['id' => 'files', 'subsystem' => 'run-workflow', '_process_options' => [
+            'flow_id' => $child, 'for_each' => true, 'result_path' => 'item.id', 'on_item_error' => 'continue',
+        ]],
+    ]);
+    $run = hubTool($token, 'run_workflow', ['flow_id' => $parent, 'input' => ['items' => [['id' => 'private-file'], ['missing' => true]]]])
+        ->assertJsonPath('result.structuredContent.output.results', ['private-file', null])
+        ->json('result.structuredContent.run_id');
+
+    hubTool($token, 'get_run_details', ['run_id' => $run])
+        ->assertJsonCount(1, 'result.structuredContent.steps')
+        ->assertJsonCount(2, 'result.structuredContent.steps.0.child_run_ids')
+        ->assertJsonPath('result.structuredContent.steps.0.failed_indices', [1])
+        ->assertDontSee('private-file');
+});
+
 test('new MCP tokens default to read access and cannot use live or draft tools by name', function () {
     $token = $this->actingAs(User::factory()->create())->post(route('mcp-tokens.store'), ['name' => 'Reader'])
         ->assertOk()->viewData('token');

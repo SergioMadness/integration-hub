@@ -86,3 +86,37 @@ workflow-fields { @apply block; }
 .wf-field-remove { @apply ml-auto cursor-pointer rounded px-2 py-1 text-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700; }
 .wf-field-children { @apply mt-2 border-l-2 border-indigo-200 pl-2; }
 .wf-field-add { @apply mt-2 cursor-pointer rounded px-2 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50; }
+
+.wf-node.wf-expanded { @apply w-[35rem] rounded-xl border-indigo-300 border-l-indigo-600 p-2; }
+.wf-node.wf-expanded:not([data-run]) { @apply bg-[#f4f5ff]; }
+.wf-node.is-selected:focus { outline: none; }
+.wf-expanded > .wf-node-module { @apply mb-0 inline-block px-1.5 text-xs font-semibold; }
+.wf-expanded > .wf-node-header { @apply inline-flex max-w-[58%] align-middle; }
+.wf-expanded > .wf-node-header strong { @apply truncate; }
+.wf-expanded > .wf-node-header + div { @apply px-1.5; }
+.wf-expanded > .wf-node-stats { @apply mt-1 flex justify-between gap-2 border-0 px-1.5 pt-0; }
+.wf-expanded > .wf-node-stats > div { @apply gap-1.5; }
+.wf-diagram-fold { @apply float-right cursor-pointer rounded px-1.5 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100; }
+.wf-diagram {
+    @apply cursor-default overflow-hidden rounded-lg border border-indigo-200 bg-white text-xs text-slate-700;
+}
+.wf-diagram.is-editing { @apply border-indigo-500 ring-1 ring-indigo-500; }
+.wf-diagram[aria-busy=true] { min-height: 14.875rem; }
+.wf-diagram-fold.has-changes[aria-expanded=false]::before { content: '● '; color: #b45309; }
+.wf-diagram-bar { @apply flex min-h-10 items-center gap-3 px-2.5 py-1.5; }
+.wf-diagram-save {
+    @apply cursor-pointer rounded-md bg-indigo-700 px-2.5 py-1.5 font-semibold text-white hover:bg-indigo-800 disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-500;
+}
+.wf-diagram-board {
+    @apply relative h-40 overflow-auto overscroll-contain border-y border-indigo-100;
+    scrollbar-width: thin;
+}
+.wf-diagram-board .workflow-surface { background-color:#fafaff; }
+.wf-diagram-board .wf-node { @apply p-2.5; }
+.wf-diagram-board .wf-node-stats { display: none; }
+.wf-diagram-tools { @apply flex items-center gap-1 px-1.5 py-1; }
+.wf-diagram-tools [data-action] { @apply px-2; }
+.wf-diagram-create { @apply flex h-[12.25rem] flex-col justify-center border-t border-indigo-100 px-8; }
+.wf-diagram-error { @apply flex items-center justify-between gap-2 bg-rose-50 px-2.5 py-2 text-rose-800; }
+.wf-diagram :is(input,button):focus-visible, .wf-diagram-fold:focus-visible { @apply outline-2 outline-indigo-500; }
+[data-testing] :is(.wf-diagram, .wf-diagram-fold) { pointer-events: none; }

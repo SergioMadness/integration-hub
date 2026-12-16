@@ -3,13 +3,15 @@ import {messageEditor} from './messageEditor.js';
 import {previewPanel} from './preview.js';
 import {buildMapping, mappingRows, objectPaths, schemaFields} from './mapping.js';
 
+const activeEditor = () => window.flowEditor?.activeEditor;
+
 export function propertiesPanel() {
     return {
         ...previewPanel,
         get inspectedStep() {
             return this.testRun?.steps.find(step => step.id === this.selectedNode?.id);
         },
-        selectedNode: null,
+        childName: '', selectedNode: null,
         mobilePanel: '',
         edge: {}, fields: [], edgeError: '',
         runMode: 'preview', runInputTemplate: null, sampleNodes: [], busy: false, runError: '', result: null,
@@ -24,22 +26,34 @@ export function propertiesPanel() {
         init() {
             this.hasToken = document.getElementById('workflow-form').dataset.hasToken === '1';
             document.addEventListener('flow:node-selected', ({detail}) => {
+                const child = activeEditor()?.childName ?? '';
+                if (this.childName !== child) {
+                    this.$refs.properties.scrollTop = 0;
+                }
                 this.selectedNode = detail ? structuredClone(detail) : null;
+                this.childName = child;
+                if (detail?.subsystem === 'run-workflow' || detail?.subsystem === 'jira-attach-files') {
+                    this.flowChoices = {...this.subsystem('run-workflow')?.options.flow_id?.choices};
+                }
             });
             for (const name of ['created', 'clicked']) {
                 document.addEventListener('flow:connection-' + name, ({detail}) => {
                     this.openConnection(detail.from, detail.to, name === 'created');
                 });
             }
+            document.addEventListener('flow:choose-block', () => {
+                if (window.matchMedia('(max-width: 767px)').matches) { this.mobilePanel = 'palette'; }
+                this.$nextTick(() => document.getElementById('palette-search').focus());
+            });
             document.addEventListener('flow:added', () => { this.mobilePanel = ''; });
         },
 
-        subsystem(id) { return window.flowEditor?.subsystems.find((item) => item.id === id); },
+        subsystem(id) { return activeEditor()?.subsystems.find((item) => item.id === id); },
         get iterating() {
             return this.selectedNode?.subsystem === 'run-workflow' && !!this.selectedNode._process_options.for_each;
         },
         useAttachmentIteration(flowId) {
-            const editor = window.flowEditor;
+            const editor = activeEditor();
             const node = editor.nodes.get(this.selectedNode.id);
             if (!flowId || node.subsystem !== 'jira-attach-files') { return; }
             const mapping = mappingRows(node._mapping);
@@ -56,12 +70,13 @@ export function propertiesPanel() {
         async refreshFlows() {
             this.flowError = '';
             try {
-                const editor = window.flowEditor;
+                const editor = activeEditor();
                 const response = await fetch(document.getElementById('workflow-form').dataset.catalog, {headers:{Accept:'application/json'}});
                 if (!response.ok) { throw new Error(); }
                 const choices = (await response.json()).find(item => item.id === 'run-workflow').options.flow_id.choices;
-                this.subsystem('run-workflow').options.flow_id.choices = choices;
-                this.flowChoices = choices;
+                editor.subsystems.find(item => item.id === 'run-workflow').options.flow_id.choices = choices;
+                if (editor.childId) { delete choices[editor.childId]; }
+                if (editor === activeEditor()) { this.flowChoices = choices; }
                 for (const node of editor.nodes.values()) {
                     if (node.subsystem === 'run-workflow') { editor.updateNodeTitle(node); }
                 }
@@ -69,7 +84,7 @@ export function propertiesPanel() {
             } catch { this.flowError = 'Не удалось обновить список процессов.'; }
         },
         resolveImport(type) {
-            const editor = window.flowEditor;
+            const editor = activeEditor();
             const node = editor.nodes.get(this.selectedNode.id);
             if (!this.subsystem(type) || !node._ui.importReview) { return; }
             if (node.subsystem !== type) {
@@ -82,13 +97,17 @@ export function propertiesPanel() {
             editor.selectNode(node.id);
             editor.renderConnections();
         },
-        edgeLabel(from, to) { return window.flowEditor?.edgeLabel(from, to); },
+        edgeLabel(from, to) { return activeEditor()?.edgeLabel(from, to); },
         orderedTargets() {
             const rules = this.selectedNode.condition.map(rule => rule.result?.[0]).filter(Boolean);
             return [...rules, ...this.selectedNode.next.filter(id => !rules.includes(id))];
         },
         setOption(key, value) {
             const options = this.selectedNode._process_options;
+            if (key === 'flow_id' && value !== options.flow_id && activeEditor().subflows?.canDetach(this.selectedNode.id) === false) {
+                activeEditor().selectNode(this.selectedNode.id);
+                return;
+            }
             if (this.selectedNode.subsystem === 'run-workflow' && key === 'for_each' && !value) {
                 delete options.result_path;
                 delete options.on_item_error;
@@ -107,7 +126,7 @@ export function propertiesPanel() {
                 delete this.selectedNode._process_options.tool;
             }
             this.selectedNode._process_options[key] = value;
-            window.flowEditor.updateNode(this.selectedNode.id, {_process_options: JSON.parse(JSON.stringify(this.selectedNode._process_options))});
+            activeEditor().updateNode(this.selectedNode.id, {_process_options: JSON.parse(JSON.stringify(this.selectedNode._process_options))});
         },
         async loadPipelines(id) {
             if (!id || this.pipelinesLoading[id]) { return; }
@@ -169,13 +188,13 @@ export function propertiesPanel() {
             return this.toolCatalogs[options.connection_id]?.find(tool => tool.name === options.tool);
         },
         setLabel(label) {
-            const node = window.flowEditor.nodes.get(this.selectedNode.id);
+            const node = activeEditor().nodes.get(this.selectedNode.id);
             node._ui.label = label;
-            window.flowEditor.updateNodeTitle(node);
-            window.flowEditor.renderConnections();
+            activeEditor().updateNodeTitle(node);
+            activeEditor().renderConnections();
         },
-        templateValue() {
-            const raw = window.flowEditor?.inputNode()?._ui.inputTemplate;
+        templateValue(editor = activeEditor()) {
+            const raw = editor?.inputNode()?._ui.inputTemplate;
             if (typeof raw === 'string') {
                 try {
                     const value = JSON.parse(raw);
@@ -202,25 +221,26 @@ export function propertiesPanel() {
             try {
                 const value = this.$refs.optionFields.readValue();
                 if (this.optionKey === null) {
-                    const ui = window.flowEditor.nodes.get(this.selectedNode.id)._ui;
+                    const ui = activeEditor().nodes.get(this.selectedNode.id)._ui;
                     ui.inputTemplate = JSON.stringify(value);
                     this.selectedNode._ui.inputTemplate = ui.inputTemplate;
+                    activeEditor().onChange?.();
                 } else { this.setOption(this.optionKey, value); }
                 this.$refs.optionDialog.close();
             } catch (error) { this.optionError = error.message; }
         },
         messageEditor,
         messagePaths() {
-            const sources = window.flowEditor.ancestors(this.selectedNode.id);
+            const sources = activeEditor().ancestors(this.selectedNode.id);
             sources.delete(this.selectedNode.id);
             sources.add('original');
             return [...sources].flatMap(source => this.sourcePaths(source).map(path => source + '.' + path))
                 .filter(path => /^[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*$/u.test(path));
         },
         mappingRows,
-        isInputNode(id) { return window.flowEditor?.inputNode()?.id === id; },
+        isInputNode(id) { return activeEditor()?.inputNode()?.id === id; },
         openMapping() {
-            const editor = window.flowEditor;
+            const editor = activeEditor();
             this.mappings = mappingRows(this.selectedNode._mapping).map(row => ({...row, key:++this.nextRow}));
             const upstream = editor.ancestors(this.selectedNode.id);
             upstream.delete(this.selectedNode.id);
@@ -237,8 +257,8 @@ export function propertiesPanel() {
             this.mappings.push({key:++this.nextRow, source:'original', field:'', mode:'field', target:''});
         },
         sourcePaths(source) {
-            const editor = window.flowEditor;
-            const paths = new Set(Object.hasOwn(this.lastPaths, source) ? this.lastPaths[source] : []);
+            const editor = activeEditor();
+            const paths = new Set(!this.childName && Object.hasOwn(this.lastPaths, source) ? this.lastPaths[source] : []);
             if (source === 'original') {
                 objectPaths(this.templateValue()).forEach(path => paths.add(path));
                 for (const node of editor.nodes.values()) {
@@ -270,13 +290,13 @@ export function propertiesPanel() {
             try {
                 const mapping = buildMapping(this.mappings);
                 this.selectedNode._mapping = mapping;
-                window.flowEditor.updateNode(this.selectedNode.id, {_mapping:mapping});
+                activeEditor().updateNode(this.selectedNode.id, {_mapping:mapping});
                 this.$refs.mappingDialog.close();
             } catch (error) { this.mappingError = error.message; }
         },
 
         openConnection(from, to, isNew = false) {
-            const editor = window.flowEditor;
+            const editor = activeEditor();
             const rule = editor.getConnectionCondition(from, to);
             this.edge = { from, to, isNew, failure: rule?.operation === 'on-error', conditional: (!!rule && rule.operation !== 'on-error') || (isNew && editor.nodes.get(from).next.length > 1),
                 field: rule?.field ?? '', operation: rule?.operation === 'on-error' ? '=' : rule?.operation ?? '=',
@@ -287,7 +307,7 @@ export function propertiesPanel() {
         },
         saveEdge() {
             const {from, to, conditional, failure, field, operation, value} = this.edge;
-            const editor = window.flowEditor;
+            const editor = activeEditor();
             if (failure && editor.nodes.get(from).condition.some(rule => rule.operation === 'on-error' && rule.result[0] !== to)) {
                 this.edgeError = 'У блока уже есть переход при ошибке.';
                 return;
@@ -306,12 +326,12 @@ export function propertiesPanel() {
         },
         cancelEdge() {
             if (this.edge.isNew) {
-                window.flowEditor.disconnectNodes(this.edge.from, this.edge.to);
+                activeEditor().disconnectNodes(this.edge.from, this.edge.to);
                 this.edge.isNew = false;
             }
         },
         removeEdge() {
-            window.flowEditor.disconnectNodes(this.edge.from, this.edge.to);
+            activeEditor().disconnectNodes(this.edge.from, this.edge.to);
             this.edge.isNew = false;
             this.$refs.edgeDialog.close();
         },
@@ -345,7 +365,7 @@ export function propertiesPanel() {
         },
         openRun(mode) {
             if (this.busy) { return; }
-            const template = this.templateValue();
+            const template = this.templateValue(window.flowEditor);
             const signature = JSON.stringify(template);
             if (this.runInputTemplate !== signature) {
                 this.$refs.runInputs.setValue(template, {allowList:true});

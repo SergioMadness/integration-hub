@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connectionPaths, layoutNodes} from '../../resources/js/flow-editor/layout.js';
+import {connectionPaths, expandedPositions, layoutNodes} from '../../resources/js/flow-editor/layout.js';
 
 function boxes(graph, sizes = {}) {
     return Object.entries(graph).map(([id, next]) => ({
@@ -16,6 +16,30 @@ function arranged(input) {
 function center(box) {
     return box.y + box.height / 2;
 }
+
+test('an inline iteration leaves room for both exits without changing the saved coordinates', () => {
+    const nodes = boxes({before:['files'], files:['ok','error'], error:['ok'], ok:['finish'], finish:[], elsewhere:[]}, {
+        before:{x:0}, files:{x:320, width:560, height:324, expanded:true},
+        error:{x:480,y:390}, ok:{x:640}, finish:{x:960}, elsewhere:{x:640, y:920},
+    });
+    const saved = structuredClone(nodes);
+    const byId = Object.fromEntries(expandedPositions(nodes).map(node => [node.id,node]));
+    assert.ok(byId.files.x + byId.files.width < byId.ok.x);
+    assert.ok(byId.files.x + byId.files.width < byId.error.x);
+    assert.ok(byId.ok.x + byId.ok.width < byId.finish.x);
+    assert.equal(byId.elsewhere.x, 640);
+    assert.deepEqual(nodes, saved);
+    nodes[1].expanded = false;
+    nodes[1].width = 176;
+    assert.deepEqual(expandedPositions(nodes).map(node => node.x), nodes.map(node => node.x));
+});
+
+test('a block below the expanded diagram stays in its column and clears its bottom edge', () => {
+    const nodes = boxes({iteration:[], below:[]}, {iteration:{height:324,width:560,expanded:true}, below:{y:200}});
+    const [first, below] = expandedPositions(nodes);
+    assert.equal(first.x, below.x);
+    assert.ok(first.y + first.height < below.y);
+});
 
 test('a fork and its join are centered on measured cards, independent of the initial positions', () => {
     const input = boxes({end:[], start:['a','b'], b:['end'], a:['end']}, {

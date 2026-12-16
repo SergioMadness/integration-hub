@@ -1,4 +1,9 @@
 <div class="p-4">
+    <div x-cloak x-show="childName" class="mb-4 border-b border-indigo-100 pb-3 text-xs">
+        <button type="button" class="mb-1 cursor-pointer font-medium text-indigo-700 hover:underline" @click="window.flowEditor.activeEditor.backToParent()">← К основному блоку</button>
+        <p class="break-words font-semibold text-slate-800" x-text="childName"></p>
+        <p class="mt-1 text-slate-500">Правки сохраняются в черновике подпроцесса. Для запуска опубликуйте его отдельно.</p>
+    </div>
     <p x-show="!selectedNode" class="text-sm text-slate-500">Выберите блок, чтобы настроить его входные данные и выходы.</p>
     <template x-if="selectedNode">
         <div class="space-y-4">
@@ -217,7 +222,7 @@
                         <span class="block font-medium" x-text="to"></span>
                         <span class="text-slate-600" x-text="edgeLabel(selectedNode.id, to)"></span>
                     </button>
-                    <button type="button" x-show="index > 0 && index < selectedNode.condition.length" class="px-2 text-indigo-700" title="Повысить приоритет" aria-label="Повысить приоритет" @click="window.flowEditor.promoteCondition(selectedNode.id, to)">↑</button>
+                    <button type="button" x-show="index > 0 && index < selectedNode.condition.length" class="px-2 text-indigo-700" title="Повысить приоритет" aria-label="Повысить приоритет" @click="window.flowEditor.activeEditor.promoteCondition(selectedNode.id, to)">↑</button>
                     </div>
                 </template>
             </div>

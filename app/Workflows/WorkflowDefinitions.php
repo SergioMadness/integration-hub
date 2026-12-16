@@ -23,6 +23,16 @@ class WorkflowDefinitions
 
     public function __construct(private readonly SubsystemPool $pool) {}
 
+    public static function initial(bool $iteration): array
+    {
+        $start = ['x' => 48, 'y' => 84];
+        if ($iteration) {
+            $start['inputTemplate'] = json_encode(['item' => '', 'index' => 0]);
+        }
+
+        return ['start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => $start]];
+    }
+
     public function catalog(): array
     {
         $catalog = [];

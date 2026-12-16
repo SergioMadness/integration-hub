@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\WorkflowTemplate;
 use App\Workflows\EscalationWorkflow;
+use App\Workflows\WorkflowDefinitions;
 use App\Workflows\WorkflowPublications;
 use App\Workflows\WorkflowSchedule;
 use Cron\CronExpression;
@@ -50,11 +51,7 @@ class FlowController extends Controller
             $editing = ['name' => 'Вложения Jira'];
             $initial = File::json(resource_path('workflows/jira-attachment.json'), JSON_THROW_ON_ERROR);
         } elseif (! $selectedTemplate) {
-            $start = ['x' => 48, 'y' => 84];
-            if ($request->boolean('iteration')) {
-                $start['inputTemplate'] = json_encode(['item' => '', 'index' => 0]);
-            }
-            $initial = ['start' => ['id' => 'start', 'subsystem' => 'start', 'next' => [], 'prev' => [], '_ui' => $start]];
+            $initial = WorkflowDefinitions::initial($request->boolean('iteration'));
         }
 
         return view('flows.create', [

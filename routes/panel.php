@@ -10,6 +10,7 @@ use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\ConnectionOAuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FlowController;
+use App\Http\Controllers\FlowDiagramController;
 use App\Http\Controllers\IntegrationAccessController;
 use App\Http\Controllers\TariffController;
 use App\Http\Controllers\WorkflowImportController;
@@ -38,6 +39,9 @@ Route::middleware('auth')->group(function () {
     Route::get('flows/import', [WorkflowImportController::class, 'create'])->name('flows.import');
     Route::post('flows/import', [WorkflowImportController::class, 'store'])->name('flows.import.store');
     Route::resource('flows', FlowController::class)->except('show')->whereUuid('flow');
+    Route::post('flows/diagram', [FlowDiagramController::class, 'store'])->name('flows.diagram.store');
+    Route::get('flows/{id}/diagram', [FlowDiagramController::class, 'show'])->whereUuid('id')->name('flows.diagram.show');
+    Route::put('flows/{id}/diagram', [FlowDiagramController::class, 'update'])->whereUuid('id')->name('flows.diagram.update');
     Route::prefix('admin')->middleware('can:manage-workflow-templates')->group(function () {
         Route::get('templates/catalog', [WorkflowTemplateController::class, 'catalog'])->name('templates.catalog');
         Route::resource('templates', WorkflowTemplateController::class)->only(['index', 'edit', 'update']);

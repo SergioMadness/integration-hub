@@ -1,4 +1,5 @@
 import { FlowEditor } from './FlowEditor.js';
+import { Subflows } from './Subflows.js';
 
 export async function initFlowEditor() {
     const form = document.getElementById('workflow-form');
@@ -12,6 +13,7 @@ export async function initFlowEditor() {
         onSelectionChange: node => document.dispatchEvent(new CustomEvent('flow:node-selected', {detail: node})),
     });
     window.flowEditor = editor;
+    if (form.dataset.diagram) { editor.subflows = new Subflows(editor, form); }
     if (!form.dataset.nodeStatistics) { editor.setNodeStatistics({}); }
     const save = document.getElementById('workflow-save');
     const publish = document.getElementById('workflow-publish');
@@ -25,8 +27,24 @@ export async function initFlowEditor() {
             || [...fields].some(field => field.type === 'checkbox'
                 ? field.checked !== field.defaultChecked : field.value !== field.defaultValue);
     }
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
         if (save.disabled) { event.preventDefault(); return; }
+        const pending = editor.subflows?.pending();
+        if (pending) {
+            event.preventDefault();
+            if (pending.creating || pending.draft.saving || pending.draft.loading) {
+                editor.status('Дождитесь сохранения подпроцесса.');
+                return;
+            }
+            if (event.submitter === publish) {
+                pending.show();
+                editor.status('Сохраните изменения в блоке подпроцесса. Его публикация выполняется отдельно.');
+                return;
+            }
+            if (await editor.subflows.save(pending.draft)) { form.requestSubmit(save); }
+            else { pending.show(); }
+            return;
+        }
         const graph = JSON.stringify(editor.exportData());
         const publishing = event.submitter === publish;
         if (source && publishing && !edited(graph)) {
@@ -56,7 +74,7 @@ export async function initFlowEditor() {
         for (const link of document.querySelectorAll('#workflow-template-picker a, [data-version-link]')) {
             link.addEventListener('click', event => {
                 if (event.ctrlKey || event.metaKey || event.shiftKey) { return; }
-                if (edited(JSON.stringify(editor.exportData()))
+                if (!editor.subflows?.pending() && edited(JSON.stringify(editor.exportData()))
                     && !window.confirm('Несохранённые изменения будут потеряны. Продолжить?')) {
                     event.preventDefault();
                 }
@@ -172,7 +190,11 @@ function paletteButton(editor, operation) {
     item.textContent = operation.name;
     item.title = operation.id;
     item.addEventListener('dragstart', e => e.dataTransfer.setData('subsystem_id', operation.id));
-    item.addEventListener('click', () => editor.addNode(operation.id));
+    item.addEventListener('click', () => {
+        const active = editor.activeEditor;
+        const id = active.addNode(operation.id);
+        if (id && active !== editor) { active.focusNode(id); }
+    });
     return item;
 }
 

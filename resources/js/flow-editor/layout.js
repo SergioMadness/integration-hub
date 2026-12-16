@@ -2,6 +2,31 @@ const columnGap = 120;
 const rowGap = 52;
 const margin = 48;
 
+// Move only the neighbors displaced by an expanded call, including later blocks in their lane.
+export function expandedPositions(boxes) {
+    const placed = new Map();
+    for (const source of [...boxes].sort((a, b) => a.x - b.x || a.y - b.y)) {
+        const box = {...source};
+        for (const previous of placed.values()) {
+            if (!previous.expanded && !previous.moved && !box.expanded) { continue; }
+            if (box.x >= previous.x + previous.width + 32) { continue; }
+            const successor = previous.expanded && previous.next.includes(box.id) && source.x > previous.originalX;
+            if (!successor && (box.y >= previous.y + previous.height + 20 || previous.y >= box.y + box.height + 20)) { continue; }
+            if (Math.abs(previous.originalX - source.x) < 64 && source.y > previous.originalY) {
+                box.y = previous.y + previous.height + rowGap;
+            } else {
+                box.x = previous.x + previous.width + columnGap;
+            }
+            box.moved = true;
+        }
+        placed.set(box.id, {...box, originalX:source.x, originalY:source.y});
+    }
+    return boxes.map(box => {
+        const {x, y} = placed.get(box.id);
+        return {...box, x, y};
+    });
+}
+
 // Pool overlapping runs so a fork stays centered even with different card heights.
 function alignColumn(column, neighbors, keepBranches = false) {
     for (const node of column) {

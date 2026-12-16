@@ -30,6 +30,7 @@ export const previewPanel = {
     closePreview() {
         this.testRun = null;
         window.flowEditor.canvas.removeAttribute('data-testing');
+        window.flowEditor.canvas.querySelectorAll('.wf-diagram').forEach(el => el.inert = false);
         window.flowEditor.highlight([]);
     },
     async watchPreview(response, input) {
@@ -37,6 +38,7 @@ export const previewPanel = {
         editor.cancelConnecting();
         editor.selectNode(null);
         editor.canvas.setAttribute('data-testing', '');
+        editor.canvas.querySelectorAll('.wf-diagram').forEach(el => el.inert = true);
         this.mobilePanel = '';
         this.lastPaths = {original: objectPaths(input)};
         this.testRun = {status: 'running', steps: []};

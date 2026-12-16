@@ -22,13 +22,12 @@ export class CanvasNavigation {
     bounds = null;
     draggingMap = false;
 
-    constructor(canvas, map) {
+    constructor(canvas, controls) {
         this.canvas = canvas;
         this.surface = canvas.parentElement;
         this.viewport = this.surface.parentElement;
-        this.map = map;
-        this.frame = map.querySelector('[data-map-frame]');
-        const controls = map.parentElement;
+        this.map = controls.querySelector('#workflow-minimap');
+        this.frame = this.map?.querySelector('[data-map-frame]');
         this.zoomIn = controls.querySelector('[data-zoom=in]');
         this.zoomOut = controls.querySelector('[data-zoom=out]');
         this.percent = controls.querySelector('[data-zoom=reset]');
@@ -39,19 +38,23 @@ export class CanvasNavigation {
         this.fitButton.addEventListener('click', () => this.fit());
         this.viewport.addEventListener('scroll', () => this.updateMap(), {passive:true});
         this.viewport.addEventListener('wheel', event => {
+            if (!this.map) { event.stopPropagation(); }
             if (event.shiftKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) { return; }
             event.preventDefault();
             const rect = this.viewport.getBoundingClientRect();
             const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.viewport.clientHeight : 1;
             const factor = Math.exp(-Math.max(-300, Math.min(300, event.deltaY * unit)) / 500);
             const min = Math.min(this.scale, zoomSteps[0]);
-            this.zoomAt(Math.max(min, Math.min(zoomSteps.at(-1), this.scale * factor)), event.clientX - rect.left, event.clientY - rect.top);
+            this.zoomAt(Math.max(min, Math.min(zoomSteps.at(-1), this.scale * factor)), (event.clientX - rect.left) / this.outerScale, (event.clientY - rect.top) / this.outerScale);
         }, {passive:false});
-        this.bindMap();
+        if (this.map) { this.bindMap(); }
         this.layout();
-        new ResizeObserver(() => this.layout()).observe(this.viewport);
+        this.observer = new ResizeObserver(() => this.layout());
+        this.observer.observe(this.viewport);
     }
 
+    get outerScale() { return this.viewport.getBoundingClientRect().width / this.viewport.offsetWidth || 1; }
+    get screenScale() { return this.scale * this.outerScale; }
     get minX() { return Math.min(-worldMargin, this.bounds?.left ?? 0); }
     get minY() { return Math.min(-worldMargin, this.bounds?.top ?? 0); }
 
@@ -89,8 +92,8 @@ export class CanvasNavigation {
     dragPoint(clientX, clientY, elapsedSeconds) {
         const {viewport} = this;
         const rect = viewport.getBoundingClientRect();
-        const x = Math.max(0, Math.min(viewport.clientWidth, clientX - rect.left - viewport.clientLeft));
-        const y = Math.max(0, Math.min(viewport.clientHeight, clientY - rect.top - viewport.clientTop));
+        const x = Math.max(0, Math.min(viewport.clientWidth, (clientX - rect.left) / this.outerScale - viewport.clientLeft));
+        const y = Math.max(0, Math.min(viewport.clientHeight, (clientY - rect.top) / this.outerScale - viewport.clientTop));
         const vx = edgeScrollSpeed(x, viewport.clientWidth);
         const vy = edgeScrollSpeed(y, viewport.clientHeight);
         viewport.scrollBy(vx * elapsedSeconds, vy * elapsedSeconds);
@@ -114,8 +117,9 @@ export class CanvasNavigation {
         if (!this.bounds) { return; }
         const {left, top, right, bottom} = this.bounds;
         const width = this.viewport.clientWidth;
-        const height = Math.max(this.viewport.clientHeight / 2, this.viewport.clientHeight - this.map.parentElement.offsetHeight - 20);
-        const availableWidth = Math.max(1, width - 48), availableHeight = Math.max(1, height - 48);
+        const height = this.map ? Math.max(this.viewport.clientHeight / 2, this.viewport.clientHeight - this.map.parentElement.offsetHeight - 20) : this.viewport.clientHeight;
+        const padding = this.map ? 48 : 24;
+        const availableWidth = Math.max(1, width - padding), availableHeight = Math.max(1, height - padding);
         const fitScale = Math.min(1, availableWidth / (right - left), availableHeight / (bottom - top));
         // Keep large layouts readable. The explicit overview button still fits all nodes.
         this.scale = focus ? Math.max(0.55, fitScale) : fitScale;
@@ -146,12 +150,13 @@ export class CanvasNavigation {
             right = Math.max(right, edgeBounds.x + edgeBounds.width); bottom = Math.max(bottom, edgeBounds.y + edgeBounds.height);
         }
         this.bounds = boxes.length ? {left,top,right,bottom} : null;
-        this.map.querySelector('[data-map-nodes]').replaceChildren(...boxes);
-        this.map.querySelector('[data-map-edges]').replaceChildren(...paths.map(d => svgElement('path', {d,'vector-effect':'non-scaling-stroke'})));
+        this.map?.querySelector('[data-map-nodes]').replaceChildren(...boxes);
+        this.map?.querySelector('[data-map-edges]').replaceChildren(...paths.map(d => svgElement('path', {d,'vector-effect':'non-scaling-stroke'})));
         this.layout();
     }
 
     updateMap() {
+        if (!this.map) { return; }
         const {x, y} = this.worldAt(0, 0);
         const width = this.viewport.clientWidth / this.scale, height = this.viewport.clientHeight / this.scale;
         for (const [key, value] of Object.entries({x,y,width,height})) { this.frame.setAttribute(key, value); }

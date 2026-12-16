@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', $flow->name.' — Диалог оператора')
+
 @section('content')
 <main class="mx-auto max-w-3xl space-y-5 p-6" x-data="operatorConversation">
     <a class="text-sm text-indigo-700" href="{{ route('flows.edit', $flow->id) }}">Вернуться к процессу</a>

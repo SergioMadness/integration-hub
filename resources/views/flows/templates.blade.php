@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'Шаблоны процессов')
+
 @section('content')
 <div class="mx-auto max-w-4xl px-4 py-6 sm:px-8">
     <h1 class="text-2xl font-semibold text-slate-900">Шаблоны процессов</h1>

@@ -2,7 +2,8 @@ export function initDashboard() {
     const dashboard = document.getElementById('workflow-dashboard');
     if (!dashboard) { return; }
     const url = new URL(dashboard.dataset.url, window.location.href);
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const monitoring = dashboard.hasAttribute('data-monitoring');
+    const timezone = monitoring ? null : Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (timezone) { url.searchParams.set('timezone', timezone); }
     const error = document.getElementById('dashboard-refresh-error');
     let content = dashboard.querySelector('[data-dashboard-content]');
@@ -39,6 +40,6 @@ export function initDashboard() {
         }
     }
     if (timezone && timezone !== content.dataset.timezone) { refresh(); }
-    window.setInterval(refresh, 15000);
+    window.setInterval(refresh, monitoring ? 30000 : 15000);
     document.addEventListener('visibilitychange', refresh);
 }

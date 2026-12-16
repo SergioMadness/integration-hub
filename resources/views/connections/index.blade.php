@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'Подключения')
+
 @section('content')
 <div class="mx-auto max-w-4xl p-6">
     <header class="mb-6 flex flex-wrap items-center gap-3">

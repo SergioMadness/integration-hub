@@ -15,6 +15,7 @@ import time
 OVERRIDE = "windows-loopback.yaml"
 # WSL keeps a local Docker endpoint while Windows serves the configured port.
 CONFIG = 'services:\n  web:\n    ports: !override ["127.0.0.1::80"]\n'
+GRAFANA_CONFIG = 'services:\n  grafana:\n    ports: !override ["127.0.0.1::3000"]\n'
 RUN = "windows-loopback.run"
 
 
@@ -39,7 +40,7 @@ class ForwardConnection(socketserver.BaseRequestHandler):
             return
         # Each stream keeps the original HTTP host, cookies, body and response.
         with subprocess.Popen(
-            ["docker", "exec", "-i", self.server.container, "nc", "127.0.0.1", "80"],
+            ["docker", "exec", "-i", self.server.container, "nc", "127.0.0.1", str(self.server.backend_port)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW,
         ) as pipe:
@@ -87,7 +88,7 @@ def stop(state):
         time.sleep(0.1)
 
 
-def serve(state, token, port, container):
+def serve(state, token, port, container, backend_port):
     marker = state / RUN
     def current():
         try:
@@ -109,9 +110,10 @@ def serve(state, token, port, container):
         try:
             with server:
                 server.container = container
+                server.backend_port = backend_port
                 server.timeout = 0.25
                 with ready.open("x", encoding="ascii") as status:
-                    json.dump([port, container], status)
+                    json.dump([port, container, backend_port], status)
                     status.flush()
                     while current():
                         server.handle_request()
@@ -120,11 +122,11 @@ def serve(state, token, port, container):
         break
 
 
-def start(state, port, container):
+def start(state, port, container, backend_port=80):
     marker = state / RUN
     if marker.exists():
         previous = state / f"ready-{marker.read_text(encoding='ascii')}"
-        if previous.exists() and previous.read_text(encoding="ascii") == json.dumps([port, container]):
+        if previous.exists() and previous.read_text(encoding="ascii") == json.dumps([port, container, backend_port]):
             # Windows keeps this file open exclusively for deletion while the relay serves.
             try:
                 previous.unlink()
@@ -139,7 +141,7 @@ def start(state, port, container):
     log = state / "windows-loopback.log"
     with log.open("ab") as errors:
         child = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), str(state), token, str(port), container],
+            [sys.executable, str(Path(__file__).resolve()), str(state), token, str(port), container, str(backend_port)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=errors,
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
@@ -157,4 +159,4 @@ def start(state, port, container):
 if __name__ == "__main__":
     if os.name != "nt":
         sys.exit("The Windows loopback relay requires Windows.")
-    serve(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4])
+    serve(Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], int(sys.argv[5]))

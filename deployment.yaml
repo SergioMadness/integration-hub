@@ -2,3 +2,6 @@
 modules: all
 default_application: hub
 services: {}
+# Private Prometheus and a provisioned Grafana on loopback.
+monitoring: true
+grafana_port: 3000

@@ -7,6 +7,7 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Events\NewRequest;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
+use professionalweb\IntegrationHub\Metrics\Recorder;
 use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
 class ConveyorDeliveries
@@ -79,6 +80,7 @@ class ConveyorDeliveries
                 return;
             }
             DB::table('deployment_conveyor_steps')->where('id', $id)->delete();
+            Recorder::deliveryFailed($id, $reason ? 'delivery' : ($step->started ? 'reply_timeout' : 'queue_timeout'));
             if (! $request || $request->getStatus() !== EventData::STATUS_QUEUE || self::id($request) !== $id) {
                 return;
             }

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', $tariff->exists ? $tariff->name.' — Настройки тарифа' : 'Новый тариф')
+
 @section('content')
 <div class="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:px-8 sm:py-9">
     <a class="text-sm font-medium text-indigo-700 hover:underline" href="{{ route('tariffs.index') }}">← Управление тарифами</a>

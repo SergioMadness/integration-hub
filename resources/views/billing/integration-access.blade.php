@@ -1,4 +1,7 @@
 @extends('layouts.app')
+
+@section('title', 'Доступ к внутренней сети')
+
 @section('content')
 <div class="mx-auto max-w-4xl space-y-5 p-6">
     <a class="text-indigo-700" href="{{ route('billing.index') }}">← Тариф и использование</a>

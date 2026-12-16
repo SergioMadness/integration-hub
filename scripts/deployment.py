@@ -82,7 +82,7 @@ def environment_path(value, config):
 
 def parse(config):
     doc = yaml.load(config.read_text(encoding="utf-8"), Loader=UniqueKeys)
-    fields(doc, ["modules", "default_application", "services", "url", "bind", "port", "cache", "environment_file"], "deployment")
+    fields(doc, ["modules", "default_application", "services", "url", "bind", "port", "cache", "environment_file", "monitoring", "grafana_port"], "deployment")
     hub = name(doc.get("default_application", "hub"), "default application")
     selected = {m for m, data in CATALOG.items() if data["role"] != "legacy"} if doc.get("modules") == "all" else module_list(doc.get("modules"))
     selected.update(m for m, data in CATALOG.items() if data["role"] in {"core", "shared"})
@@ -126,7 +126,11 @@ def parse(config):
     cache = doc.get("cache", "database")
     if cache not in ("database", "redis"):
         raise ValueError("cache must be database or redis")
-    return {"hub": hub, "apps": {k: sorted(v) for k, v in apps.items()},
+    monitoring = doc.get("monitoring", False)
+    grafana_port = doc.get("grafana_port", 3000)
+    if type(monitoring) is not bool or type(grafana_port) is not int or not 1 <= grafana_port <= 65535 or (monitoring and grafana_port == port):
+        raise ValueError("Use a boolean monitoring flag and a separate valid grafana_port")
+    return {"monitoring": monitoring, "grafana_port": grafana_port, "hub": hub, "apps": {k: sorted(v) for k, v in apps.items()},
             "operations": {op: app for app, modules in apps.items() for m in sorted(modules) for op in CATALOG[m]["operations"]},
             "cache": cache, "bind": bind, "port": port, "url": url.rstrip("/"),
             "environment_file": environment_path(doc.get("environment_file"), config), "service_files": service_files}
@@ -161,6 +165,10 @@ def nginx(plan):
                 for route in CATALOG[module].get("http", []):
                     match = "^~" if route.endswith("/") else "="
                     locations.append(f"    location {match} {route} {{\n        {handler(service)}\n    }}")
+    if plan.get("monitoring"):
+        redirect += ("server {\n    listen 8082;\n    resolver 127.0.0.11 ipv6=off valid=10s;\n"
+                     "    location = /metrics {\n        fastcgi_param IHUB_INTERNAL_METRICS 1;\n        "
+                     + handler(plan["hub"]) + "\n    }\n    location / { return 404; }\n}\n")
     return redirect + """server {
     listen 80 default_server;
 """ + tls + """    server_name _;
@@ -214,6 +222,8 @@ def compose(plan, project, variants, versions, auth):
            "RABBITMQ_PASSWORD": "${IHUB_MQ_PASSWORD:?}", "RABBITMQ_VHOST": "/", "RABBITMQ_QUEUE": "ihub.system",
            "IHUB_HUB": hub, "IHUB_DEPLOYMENT": "true", "IHUB_CATALOG_PATH": CATALOG_PATH,
            "IHUB_OPERATIONS": json.dumps(plan["operations"], separators=(",", ":"), sort_keys=True)}
+    if plan.get("monitoring") and urlsplit(plan["url"]).hostname in ("localhost", "127.0.0.1"):
+        env["METRICS_GRAFANA_URL"] = f"http://127.0.0.1:{plan['grafana_port']}"
     selected, groups = build_sets(plan)
     sandbox_env = {"DOCKER_HOST": "tcp://sandbox:2376", "DOCKER_TLS_VERIFY": "1", "DOCKER_CERT_PATH": "/certs/client"}
     if "code" in selected:
@@ -299,6 +309,9 @@ def compose(plan, project, variants, versions, auth):
         result["networks"] = {"default": {}, "sandbox": {}}
     if auth:
         result["secrets"] = {"composer_auth": {"environment": "COMPOSER_AUTH"}}
+    if plan.get("monitoring"):
+        from monitoring import configure
+        configure(result, plan)
     return result
 
 
@@ -307,7 +320,7 @@ def copy_application(destination):
     files = ["artisan", "bootstrap/app.php", "bootstrap/providers.php", "package.json", "package-lock.json",
              "vite.config.js", ".npmrc", "scripts/deployment_catalog.json"]
     for directory in ["app", "config", "routes", "resources", "database/migrations", "database/seeders",
-                      "database/factories"]:
+                      "database/factories", "packages/integration-hub-metrics"]:
         files.extend(str(f.relative_to(APP)) for f in (APP / directory).rglob("*") if f.is_file()
                      and f.suffix.lower() in {".php", ".css", ".js", ".json", ".svg", ".png", ".webp", ".woff2"})
     files.extend("public/" + f for f in ["index.php", "robots.txt", "hub-mark.svg", "favicon.ico"])
@@ -370,6 +383,8 @@ def topology_report(plan, previous=None):
     for service, modules in plan["apps"].items():
         print(f"{service}: {', '.join(modules)}")
     print("Infrastructure:", ", ".join(infrastructure(plan)))
+    if plan.get("monitoring"):
+        print(f"Monitoring: Prometheus, node-exporter, Grafana on 127.0.0.1:{plan['grafana_port']}")
     if "code" in set().union(*plan["apps"].values()):
         print("Code sandbox: dedicated privileged Docker-in-Docker container, TLS, remapped guest users and cgroup limits")
     print("HTTP:", plan["url"], f"({plan['bind']}:{plan['port']})")
@@ -422,6 +437,10 @@ def commands(state, release):
     override = state / windows_proxy.OVERRIDE
     if override.exists():
         cli += ["-f", str(override)]
+        if "grafana" in json.loads(file.read_text(encoding="utf-8"))["services"]:
+            dashboard = state / "windows-grafana.yaml"
+            dashboard.write_text(windows_proxy.GRAFANA_CONFIG, encoding="ascii")
+            cli += ["-f", str(dashboard)]
     return cli
 
 
@@ -436,6 +455,14 @@ def start_proxy(state, release, plan):
         raise ValueError("The web service is down. Start this installation with ihub up.")
     container = run(["docker", "inspect", "--format", "{{.Name}}", gateway], output=True).lstrip("/")
     windows_proxy.start(state, plan["port"], container)
+    grafana = state / "grafana-relay"
+    if plan.get("monitoring"):
+        dashboard = run(commands(state, release) + ["ps", "-q", "grafana"], output=True)
+        if dashboard:
+            grafana.mkdir(exist_ok=True)
+            windows_proxy.start(grafana, plan["grafana_port"], dashboard, 3000)
+    else:
+        windows_proxy.stop(grafana)
     conn = http.client.HTTPConnection("127.0.0.1", plan["port"], timeout=10)
     try:
         conn.request("GET", "/up", headers={"Host": urlsplit(plan["url"]).netloc, "Connection": "close"})
@@ -455,11 +482,13 @@ def configure_proxy(state, release, disable):
     if not run(commands(state, release) + ["ps", "-q", "web"], output=True):
         raise ValueError("Start this installation with ihub up before changing the Windows proxy")
     def apply_web(*extra):
-        run(commands(state, release) + ["up", "-d", "--no-build", "--no-deps", "--wait", *extra, "web"])
+        targets = ["web", "grafana"] if plan.get("monitoring") else ["web"]
+        run(commands(state, release) + ["up", "-d", "--no-build", "--no-deps", "--wait", *extra, *targets])
 
     try:
         if disable:
             windows_proxy.stop(state)
+            windows_proxy.stop(state / "grafana-relay")
             override.unlink()
         else:
             override.write_text(windows_proxy.CONFIG, encoding="ascii")
@@ -482,6 +511,7 @@ def configure_proxy(state, release, disable):
     except BaseException:
         if previous is None:
             windows_proxy.stop(state)
+            windows_proxy.stop(state / "grafana-relay")
             override.unlink(missing_ok=True)
             apply_web()
         elif disable or previous != windows_proxy.CONFIG:
@@ -607,6 +637,7 @@ def main():
                 run(commands(state, latest) + ["down", "--remove-orphans"])
                 if os.name == "nt":
                     windows_proxy.stop(state)
+                    windows_proxy.stop(state / "grafana-relay")
                 return 0
             if args.action == "rollback":
                 if len(prior) < 2:
@@ -631,7 +662,10 @@ def main():
                                    (["-a"] if resource == "container" else []), output=True)
                     if existing:
                         raise ValueError(f"Compose project {project} already exists. Restore its state directory or use another --project.")
-            secret_file(state)
+            credentials = secret_file(state)
+            if active.get("monitoring") and not re.search(r"(?m)^IHUB_GRAFANA_PASSWORD=", credentials.read_text()):
+                with credentials.open("a", encoding="ascii") as stream:
+                    stream.write(f"\nIHUB_GRAFANA_PASSWORD={secrets.token_hex(24)}\n")
             pending_file.write_text(release.name, encoding="ascii")
             activate(state, release, previous, build=args.action == "up")
             if not previous or previous != release:

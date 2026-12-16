@@ -9,6 +9,7 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Events\EventToSupervisor
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\EventData;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\Models\ProcessOptions;
 use professionalweb\IntegrationHub\IntegrationHubCommon\Models\ProcessResponse;
+use professionalweb\IntegrationHub\Metrics\Recorder;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Dispatcher as DispatcherContract;
 use professionalweb\IntegrationHub\Supervisor\Services\Dispatcher;
 
@@ -21,6 +22,7 @@ class SupervisorModuleDispatcher extends Dispatcher
         try {
             $owner = $this->routing->owner($processOptions->getSubsystemId());
         } catch (DomainException $exception) {
+            Recorder::deliveryFailed(ConveyorDeliveries::id($event), 'routing');
             event(new EventToSupervisor(new ProcessResponse($event, $processOptions->getId(), false, $exception->getMessage())));
 
             return $this;

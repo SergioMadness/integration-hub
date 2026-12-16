@@ -19,7 +19,12 @@ use professionalweb\IntegrationHub\Supervisor\Services\WorkflowFields;
 
 class WorkflowModule
 {
-    public function execute(ProcessOptions $config, array $payload, ?EventData $source = null): array
+    public function execute(ProcessOptions $config, array $payload, ?EventData $source = null, ?string $invocation = null): array
+    {
+        return app(WorkflowMetrics::class)->execute($invocation, $config->getSubsystemId(), fn (): array => $this->process($config, $payload, $source));
+    }
+
+    private function process(ProcessOptions $config, array $payload, ?EventData $source): array
     {
         $type = $config->getSubsystemId();
         if ($type === 'set-fields') {

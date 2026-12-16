@@ -1,5 +1,15 @@
 @extends('layouts.app')
 
+@if(isset($managedTemplate))
+    @section('title', $managedTemplate->name.' — Редактор шаблона')
+@elseif(isset($sourceVersion))
+    @section('title', $editing['name'].' — Версия '.$sourceVersion)
+@elseif(isset($flow))
+    @section('title', $editing['name'].' — Редактор процесса')
+@else
+    @section('title', isset($editing['name']) ? $editing['name'].' — Новый процесс' : 'Новый процесс')
+@endif
+
 @section('content')
 <div x-data="propertiesPanel" class="workflow-editor flex h-dvh flex-col bg-white text-slate-800">
     <form id="workflow-form" method="POST" autocomplete="off" action="{{ isset($managedTemplate) ? route('templates.update', $managedTemplate) : (isset($flow) ? route('flows.update', $flow->id) : route('flows.store')) }}"

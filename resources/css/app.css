@@ -6,6 +6,18 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+.monitor-filters { @apply flex flex-wrap items-end gap-3; }
+.monitor-filters label { @apply flex min-w-32 flex-1 flex-col gap-1 text-xs font-medium text-slate-600; }
+.monitor-filters input, .monitor-filters select {
+    @apply h-10 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-indigo-500;
+}
+.monitor-table { @apply w-full text-right text-sm whitespace-nowrap text-slate-700; }
+.monitor-table th { @apply sticky top-0 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600; }
+.monitor-table td { @apply border-t border-slate-100 px-4 py-3; }
+.monitor-table tr:hover { @apply bg-slate-50; }
+.monitor-table :is(td,th):first-child { @apply text-left; }
+.monitor-table a { @apply font-medium text-indigo-700 hover:underline; }
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';

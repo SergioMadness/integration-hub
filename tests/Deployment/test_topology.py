@@ -20,6 +20,23 @@ class TopologyTest(unittest.TestCase):
         variants = {group: f"app-{index}" for index, group in enumerate(sorted(sets))}
         return compose(plan, "test", variants, variants | {"web": "nginx"}, False)
 
+    def test_monitoring_uses_a_private_scrape_port_and_loopback_dashboard(self):
+        basic = self.config("modules: [mapper]")
+        self.assertNotIn("grafana", self.spec(basic)["services"])
+        self.assertNotIn("IHUB_INTERNAL_METRICS", nginx(basic))
+        enabled = self.config("modules: [mapper]\nservices: {worker: {modules: [mapper]}}\nmonitoring: true\ngrafana_port: 3333")
+        spec = self.spec(enabled)
+        services = spec["services"]
+        self.assertEqual(services["grafana"]["ports"], ["127.0.0.1:3333:3000"])
+        self.assertNotIn("ports", services["prometheus"])
+        self.assertNotIn("ports", services["node-exporter"])
+        self.assertIn("rabbitmq:15692", spec["configs"]["prom-config"]["content"])
+        self.assertIn("web:8082", spec["configs"]["prom-config"]["content"])
+        self.assertEqual(nginx(enabled).count("IHUB_INTERNAL_METRICS"), 1)
+        for invalid in ["monitoring: 1", "monitoring: true\ngrafana_port: 8080"]:
+            with self.assertRaises(ValueError):
+                self.config("modules: [mapper]\n" + invalid)
+
     def test_shared_infrastructure_is_conditional(self):
         plan = self.config("modules: [default-values]")
         services = self.spec(plan)["services"]

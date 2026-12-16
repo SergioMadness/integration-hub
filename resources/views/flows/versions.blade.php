@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', $flow->name.' — Версии процесса')
+
 @section('content')
 <div class="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
     <a class="text-sm text-indigo-700 hover:underline" href="{{ route('flows.edit', $flow->id) }}">← В редактор</a>

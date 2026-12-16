@@ -66,7 +66,7 @@ def bundle(output, *, domain, project="ihub", config=APP / "deployment.yaml", po
         write_json(release / "modules.json", revisions)
         # Reuse the local CLI's activation, migration, health and rollback logic.
         (release / "scripts").mkdir()
-        for file in ("ihub", "scripts/deployment.py", "scripts/deployment_catalog.json", "scripts/windows_proxy.py"):
+        for file in ("ihub", "scripts/deployment.py", "scripts/monitoring.py", "scripts/deployment_catalog.json", "scripts/windows_proxy.py"):
             shutil.copyfile(APP / file, release / file)
         return {"sha256": write_archive(release, output), "modules": sorted(selected)}
 

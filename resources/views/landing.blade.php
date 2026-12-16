@@ -15,6 +15,7 @@
     @vite('resources/js/landing.js')
 </head>
 <body id="top">
+@include('yandex-metrika')
 <a class="skip-link" href="#main">Перейти к содержанию</a>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>

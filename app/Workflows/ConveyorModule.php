@@ -41,7 +41,7 @@ class ConveyorModule
                     });
                 }
 
-                return $this->module->execute($options, $input, $event);
+                return $this->module->execute($options, $input, $event, ConveyorDeliveries::id($event));
             }, hidden: ['workflow_owner' => $options->owner_id, 'workflow_ancestors' => [$event->getCurrentFlow()]]);
             $event->setData($output);
 

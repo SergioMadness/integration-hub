@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Crypt;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions;
+use professionalweb\IntegrationHub\Metrics\Recorder;
 use professionalweb\IntegrationHub\Supervisor\Exceptions\StepFailure;
 use Throwable;
 
@@ -29,6 +30,7 @@ class RunModuleStep implements ShouldBeEncrypted, ShouldQueue
         private readonly ?string $ownerId,
         private readonly array $payload,
         private readonly float $deadline,
+        private readonly bool $metered = false,
     ) {}
 
     public function replyKey(): string
@@ -55,13 +57,16 @@ class RunModuleStep implements ShouldBeEncrypted, ShouldQueue
             $config = new ProcessOptions(['subsystem_id' => $this->operation, 'options' => $this->options]);
             $config->owner_id = $this->ownerId;
             $output = Context::scope(
-                fn (): array => $module->execute($config, $this->payload),
+                fn (): array => $module->execute($config, $this->payload, invocation: ($this->metered ?? false) ? $this->invocation : null),
                 hidden: ['workflow_owner' => $this->ownerId],
             );
             $reply = ['output' => $output];
         } catch (Throwable $exception) {
             if (! $exception instanceof DomainException) {
                 report($exception);
+            }
+            if ($this->metered ?? false) {
+                Recorder::deliveryFailed($this->invocation, 'worker');
             }
             $failure = StepFailure::from($exception);
             $reply = ['error' => $failure->getMessage(), 'failure' => $failure->output];

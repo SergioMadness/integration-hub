@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Workflows\ConveyorDeliveries;
 use App\Workflows\DeploymentSupervisor;
 use App\Workflows\McpWorkflows;
+use App\Workflows\Monitoring;
 use App\Workflows\SupervisorModuleDispatcher;
+use App\Workflows\WorkflowMetrics;
 use DomainException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,6 +16,7 @@ use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -59,6 +62,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Gate::define('view-system-metrics', fn (User $user): bool => in_array($user->uuid, config('metrics.admins'), true));
+        if (config('metrics.enabled')) {
+            $this->app->singleton(WorkflowMetrics::class);
+            $this->app->singleton(Monitoring::class);
+            $this->app->make(WorkflowMetrics::class)->listen();
+            Queue::looping(fn () => app(Monitoring::class)->heartbeat());
+        }
+
         $primarySite = parse_url(config('app.url'), PHP_URL_HOST);
         $sites = [$primarySite, ...config('app.host_aliases')];
         Route::pattern('hubSite', implode('|', array_map(fn (string $host): string => preg_quote($host), $sites)));

@@ -1,4 +1,7 @@
 @extends('layouts.app')
+
+@section('title', 'Тариф и использование')
+
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6 p-6">
     <header class="flex flex-wrap items-center justify-between gap-3">

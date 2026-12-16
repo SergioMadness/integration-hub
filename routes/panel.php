@@ -12,6 +12,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FlowController;
 use App\Http\Controllers\FlowDiagramController;
 use App\Http\Controllers\IntegrationAccessController;
+use App\Http\Controllers\MetricsController;
 use App\Http\Controllers\TariffController;
 use App\Http\Controllers\WorkflowImportController;
 use App\Http\Controllers\WorkflowRunController;
@@ -32,6 +33,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/', DashboardController::class)->name('home');
+    Route::get('admin/metrics', [MetricsController::class, 'index'])->middleware('can:view-system-metrics')->name('metrics.index');
     Route::get('/dashboard', fn (Request $request) => to_route('home', $request->query()));
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 

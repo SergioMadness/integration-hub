@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'Импорт процесса')
+
 @section('content')
 <div class="mx-auto max-w-xl p-6">
     <a class="text-sm text-blue-700" href="{{ route('flows.index') }}">← Процессы</a>

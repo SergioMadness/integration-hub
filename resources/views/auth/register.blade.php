@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'Регистрация')
+
 @section('content')
 <div class="flex min-h-screen items-center justify-center px-4">
     <div class="w-full max-w-md">

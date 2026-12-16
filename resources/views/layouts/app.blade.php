@@ -4,12 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ config('app.name', 'Integration Hub') }}</title>
+    <title>@yield('title', 'Панель управления') — {{ config('app.name') === 'Laravel' ? 'Integration Hub' : config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak]{display:none!important}</style>
     @stack('styles')
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-900 antialiased">
+@unless(request()->routeIs('metrics.*'))
+    @include('yandex-metrika')
+@endunless
 
 @if(request()->routeIs('flows.create', 'flows.edit', 'templates.edit'))
     @yield('content')
@@ -69,6 +72,15 @@
                class="flex items-center gap-2 rounded-lg py-2 text-sm font-medium {{ request()->routeIs('billing.index') ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100' }}">
                 <span class="w-4 text-center" aria-hidden="true">₽</span><span x-show="!collapsed" x-cloak>Тариф и использование</span>
             </a>
+            @can('view-system-metrics')
+                <a href="{{ route('metrics.index') }}" aria-label="Мониторинг"
+                   :title="collapsed ? 'Мониторинг' : null" :class="collapsed ? 'justify-center' : 'px-3'"
+                   @if(request()->routeIs('metrics.*')) aria-current="page" @endif
+                   class="flex items-center gap-2 rounded-lg py-2 text-sm font-medium {{ request()->routeIs('metrics.*') ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100' }}">
+                    <svg class="size-4 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+                    <span x-show="!collapsed" x-cloak>Мониторинг</span>
+                </a>
+            @endcan
             @can('manage-tariffs')
                 <div class="mt-3 border-t border-gray-200 pt-3">
                     <a href="{{ route('tariffs.index') }}" aria-label="Управление тарифами"

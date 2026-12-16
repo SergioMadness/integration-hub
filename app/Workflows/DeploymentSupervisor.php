@@ -9,6 +9,7 @@ use professionalweb\IntegrationHub\IntegrationHubCommon\Interfaces\ProcessRespon
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Flow;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\ProcessOptions as StoredOptions;
 use professionalweb\IntegrationHub\IntegrationHubDB\Models\Request;
+use professionalweb\IntegrationHub\Metrics\Recorder;
 use professionalweb\IntegrationHub\Supervisor\Interfaces\Services\Supervisor;
 use professionalweb\IntegrationHub\Supervisor\Models\WorkflowGraph;
 
@@ -32,6 +33,15 @@ class DeploymentSupervisor implements Supervisor
                 : $this->supervisor->nextProcess($request);
             if ($step !== null) {
                 $this->deliveries->reserve($request, $step->getId());
+                $operation = $step->getSubsystemId();
+                if (isset(config('metrics.modules')[$operation])) {
+                    Recorder::enqueue(ConveyorDeliveries::id($request), $operation,
+                        config('deployment.operations')[$operation] ?? config('deployment.hub'), [
+                            'request_id' => $request->getId(), 'source' => 'events', 'node_id' => $request->getNextStep(),
+                            'flow_id' => $request->processing_info['next_flow'] ?? $request->getCurrentFlow(),
+                            'owner_id' => $step->owner_id ?? $flow?->owner_id, 'attempt' => 1 + $request->getAttemptQty(),
+                        ]);
+                }
             }
 
             return $step;

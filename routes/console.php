@@ -6,6 +6,7 @@ use App\Jobs\RunScheduledWorkflow;
 use App\Models\User;
 use App\Workflows\ConveyorDeliveries;
 use App\Workflows\EscalationWorkflow;
+use App\Workflows\Monitoring;
 use App\Workflows\WorkflowDefinitions;
 use App\Workflows\WorkflowSchedule;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
+use professionalweb\IntegrationHub\Metrics\Rollups;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -65,8 +67,35 @@ Artisan::command('workflow:run-due', function (): int {
 })->purpose('Запустить процессы, назначенные на текущую минуту');
 
 if (! config('deployment.enabled') || config('deployment.application') === config('deployment.hub')) {
+    if (config('metrics.enabled')) {
+        Schedule::command('metrics:sample')->everyMinute()->runInBackground()->onOneServer()->withoutOverlapping(5);
+        Schedule::command('metrics:aggregate')->everyFiveMinutes()->runInBackground()->onOneServer()->withoutOverlapping(60);
+        Schedule::command('metrics:prune')->dailyAt('03:17')->runInBackground()->onOneServer()->withoutOverlapping(60);
+    }
     Schedule::command('workflow:run-due')->everyMinute()->withoutOverlapping(5);
 }
+
+Artisan::command('metrics:sample {--dry-run}', function (Monitoring $monitoring): int {
+    $alerts = $monitoring->sample();
+    foreach ($alerts as $alert) {
+        $this->warn($alert);
+    }
+    if (! $this->option('dry-run') && ! $monitoring->notify($alerts)) {
+        $this->error('Не удалось доставить оповещения в Telegram.');
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Снять показатели очереди и проверить пороги оповещения');
+
+Artisan::command('metrics:aggregate', function (Rollups $rollups): void {
+    $this->info('Учтено записей — '.$rollups->aggregate());
+})->purpose('Обновить почасовую и суточную статистику');
+
+Artisan::command('metrics:prune', function (Rollups $rollups): void {
+    $rollups->prune();
+})->purpose('Удалить устаревшие данные мониторинга');
 
 Schedule::command('billing:reconcile')->everyFiveMinutes()->withoutOverlapping(20);
 

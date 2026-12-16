@@ -47,4 +47,8 @@ return [
         'redirect' => env('VKONTAKTE_REDIRECT_URI', '/auth/vkontakte/callback'),
     ],
 
+    'yandex_metrika' => [
+        'id' => env('YANDEX_METRIKA_ID'),
+    ],
+
 ];

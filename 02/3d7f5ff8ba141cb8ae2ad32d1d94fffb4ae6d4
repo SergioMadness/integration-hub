@@ -1,0 +1,122 @@
+app/Http/Controllers/FlowController.php
+  s_1b046061b2550b::t_679819a60101a8 47-57,63-64
+  s_1b046061b2550b::t_103cba01289319 58
+  s_1b046061b2550b::t_e9b1b5e8b644ec 17
+resources/js/flow-editor/panel.js
+  s_1b046061b2550b::t_b4ce46059d651b 21,38-40,56-70,92-95,174,230,263,356
+  s_1b046061b2550b::t_679819a60101a8 41-55
+resources/views/flows/_properties.blade.php
+  s_1b046061b2550b::t_e9b1b5e8b644ec 157-163,165,169,198-199
+  s_1b046061b2550b::t_b4ce46059d651b 7,60-61,63,138-139,141,146-156,164,166-168,195,200
+  s_1b046061b2550b::t_679819a60101a8 31-50
+resources/workflows/jira-attachment.json
+  s_1b046061b2550b::t_38594146db3588 1-25
+app/Workflows/WorkflowRunner.php
+  s_1b046061b2550b::t_80b99ac441ebae 92,207,220,224-226,234-240
+  s_1b046061b2550b::t_f65fbaa36b75aa 154
+  s_1b046061b2550b::t_31799a3cad939c 150-151,168
+  s_1b046061b2550b::t_c6850932f0c866 22-23,153,155-156,208,210-219,221-223,227-233,241-254
+app/Workflows/EscalationWorkflow.php
+  s_1b046061b2550b::t_679819a60101a8 55-67,83,129
+tests/Feature/LinkedWorkflowTest.php
+  s_1b046061b2550b::t_f1e6f6645ff184 65,86-87,92,138
+  s_1b046061b2550b::t_f65fbaa36b75aa 73-74,76
+  s_1b046061b2550b::t_5e3a74e7b8fe64 6-7,13-14,36-64,66-72,75,77-84,88-91,93,96,98-99,129-137,139-142
+  s_1b046061b2550b::t_2f20043f416217 85,94-95,97,100-128
+resources/js/flow-editor/index.js
+  s_1b046061b2550b::t_103cba01289319 114-117,134
+resources/js/flow-editor/FlowEditor.js
+  s_1b046061b2550b::t_f65fbaa36b75aa 392-393
+  s_1b046061b2550b::t_103cba01289319 117-119,123,177-183,219,381-391,394-396,412
+app/Workflows/WorkflowDefinitions.php
+  s_1b046061b2550b::t_d9daccdee04bcc 28,40-43,49,186-189,192-197
+  s_1b046061b2550b::t_80b99ac441ebae 44-48,190-191
+app/Workflows/ConveyorModule.php
+  s_1b046061b2550b::t_c6850932f0c866 27
+resources/js/flow-editor/preview.js
+  s_1b046061b2550b::t_103cba01289319 28
+resources/views/flows/editor.blade.php
+  s_1b046061b2550b::t_b4ce46059d651b 189-192
+tests/Feature/JiraEscalationTest.php
+  s_1b046061b2550b::t_febc5c113f2a15 200-228
+  s_1b046061b2550b::t_2f20043f416217 229-234,237-248
+  s_1b046061b2550b::t_e9b1b5e8b644ec 235-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "023d7f5ff8ba141cb8ae2ad32d1d94fffb4ae6d4",
+  "prompts": {},
+  "sessions": {
+    "s_1b046061b2550b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27eca-925f-7b41-b706-8e403225dafe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 153036,
+          "output_tokens": 27333,
+          "cache_read_tokens": 8242388,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 77,
+          "turns": 3,
+          "ai_wall_ms": 765921,
+          "first_ts": "2026-12-16T12:20:47.759Z",
+          "last_ts": "2026-12-16T12:35:15.460Z",
+          "session_total_output_tokens": 27333
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 74,
+          "result_chars": 463377,
+          "result_input_tokens": 142514,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 27075
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 166,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 145
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 35,
+          "result_input_tokens": 118,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 92
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 3755,
+          "result_input_tokens": 931,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 21
+        }
+      ],
+      "context_at_start_tokens": 20699,
+      "accepted_lines": 432,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "84cb1916-2123-4a4a-bdae-204439676f0a"
+}

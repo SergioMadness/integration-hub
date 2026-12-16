@@ -1,0 +1,335 @@
+app/Workflows/DeploymentSupervisor.php
+  s_5b7d3bf98e9f33::t_b14a452cc0a014 36-44
+tests/Feature/MonitoringTest.php
+  s_5b7d3bf98e9f33::t_115dc967ba7d03 1-65
+app/Workflows/WorkflowRunner.php
+  s_5b7d3bf98e9f33::t_cbf89abae4ea86 34,64-66,68-69
+  s_5b7d3bf98e9f33::t_ebbfd79be43db7 48,70-79,81,86,89,92,103,107,111,118
+app/Providers/AppServiceProvider.php
+  s_5b7d3bf98e9f33::t_b713fdf2bfe812 9,11,19,65-67,69-72
+  s_5b7d3bf98e9f33::t_ae9ad1acc519ab 68
+config/metrics.php
+  s_5b7d3bf98e9f33::t_886057cdb02338 24
+app/Workflows/MonitoringReport.php
+  s_5b7d3bf98e9f33::t_5039a6498de9b8 17,112-119,135
+  s_5b7d3bf98e9f33::t_e313b925635929 14,80,106-111,158-161
+  s_5b7d3bf98e9f33::t_fbb7391f8d628f 26-28,34,38,50
+  s_5b7d3bf98e9f33::t_151d53286d9113 5-13,15-16,18-25,29-33,35-37,39-49,51-79,81-105,120-134,136-156,163-175
+deployment.yaml
+  s_5b7d3bf98e9f33::t_cb3db7aca28107 5-7
+resources/views/flows/conversation.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+app/Http/Controllers/MetricsController.php
+  s_5b7d3bf98e9f33::t_1a88a396c131e9 33
+  s_5b7d3bf98e9f33::t_5384ba03f7d59e 39-40
+  s_5b7d3bf98e9f33::t_182d71641d2f61 5-32,34-38,41-52
+app/Workflows/ConveyorDeliveries.php
+  s_5b7d3bf98e9f33::t_b43ad03975b25a 83
+resources/views/flows/import.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+bootstrap/app.php
+  s_5b7d3bf98e9f33::t_90f9dad8796fb6 16,18
+resources/views/metrics-chart.blade.php
+  s_5b7d3bf98e9f33::t_5ab9b3b46b4257 1-12,14-23,25-47
+  s_5b7d3bf98e9f33::t_a96a45fe6faa6d 13,24
+resources/css/app.css
+  s_5b7d3bf98e9f33::t_75c2e7f04ee06d 9-20
+resources/views/flows/editor.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-12
+resources/views/connections/form.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+resources/js/yandex-metrika.js
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 1-15
+app/Workflows/ModuleRouting.php
+  s_5b7d3bf98e9f33::t_c73c62937feed1 56,74
+  s_5b7d3bf98e9f33::t_ea205f93e22d79 9,13,38-44,46,50,73,75
+resources/views/auth/login.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+resources/views/flows/versions.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+resources/views/billing/integration-access.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 2-4
+resources/views/flows/templates.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+tests/Feature/YandexMetrikaCounterTest.php
+  s_9a2dc5b05388d2::t_7e67e439945802 3-4,6-20,22-29
+  s_9a2dc5b05388d2::t_a0d7136ade1c5b 1-2,5,21
+scripts/windows_proxy.py
+  s_5b7d3bf98e9f33::t_b30b19421ffc02 43,91,113,116,125,129,144,162
+  s_5b7d3bf98e9f33::t_e375cb39c2aa5a 18
+resources/views/billing/index.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 2-4
+routes/panel.php
+  s_5b7d3bf98e9f33::t_ca4bc9124533d3 15,36
+scripts/monitoring.py
+  s_5b7d3bf98e9f33::t_123d4aced77aee 1-77
+app/Jobs/RunModuleStep.php
+  s_5b7d3bf98e9f33::t_0758b0d81f3f09 33,60,68
+  s_5b7d3bf98e9f33::t_a8a6675aceb2cd 69
+packages/integration-hub-metrics/src/Recorder.php
+  s_5b7d3bf98e9f33::t_0d886725919955 8-69
+scripts/deployment.py
+  s_5b7d3bf98e9f33::t_9aad3e4df73f58 225-226
+  s_5b7d3bf98e9f33::t_0f19fd67994622 440-443,460-465,485-486
+  s_5b7d3bf98e9f33::t_6fb77a21134495 85,129-133,168-171,312-314,323,386-387,665-668
+  s_5b7d3bf98e9f33::t_e45c5081b8623b 458-459,491,514,640
+resources/views/yandex-metrika.blade.php
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 1-6
+database/migrations/2026_12_16_143406_create_monitoring_tables.php
+  s_5b7d3bf98e9f33::t_3dee44d1d24116 31
+resources/views/auth/register.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+app/Workflows/WorkflowModule.php
+  s_5b7d3bf98e9f33::t_8d0880d6c9dbf8 22-27
+resources/views/billing/admin.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+.env.example
+  s_5b7d3bf98e9f33::t_25464daf893b5a 124
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 9-11
+scripts/ansible/compose_bundle.py
+  s_5b7d3bf98e9f33::t_2b77c6478e0efc 69
+resources/views/billing/tariff.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+routes/console.php
+  s_5b7d3bf98e9f33::t_4b30d22a986fdb 9,18,70,74,78-98
+  s_5b7d3bf98e9f33::t_6d53f18821e669 71-73
+tests/Deployment/test_topology.py
+  s_5b7d3bf98e9f33::t_9b089adaf78e17 23-39
+resources/views/metrics.blade.php
+  s_5b7d3bf98e9f33::t_ada2c4b783d567 23
+  s_5b7d3bf98e9f33::t_5d6047467175aa 1-2,5-9,11-12,14-22,24-27,30-65
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+  s_5b7d3bf98e9f33::t_52fd05a6ffef0e 10,13,28-29
+app/Workflows/Monitoring.php
+  s_5b7d3bf98e9f33::t_4760b35b1e07f9 5-205
+resources/views/metrics-summary.blade.php
+  s_5b7d3bf98e9f33::t_3072d79fcbdfaf 1-27,29-37,39-86,88-90,92-94,96-101,103-132,134-151,153-163,167-180
+  s_5b7d3bf98e9f33::t_7b26ffacc156ac 28,87,95,102
+  s_5b7d3bf98e9f33::t_eb9be69ef36688 38,91,133,152,164-166
+resources/js/dashboard.js
+  s_5b7d3bf98e9f33::t_31ff18c4d6ea8a 5-6,43
+resources/views/flows/index.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+tests/Feature/MetricsTest.php
+  s_5b7d3bf98e9f33::t_68065803792d81 3-114,156-165
+  s_5b7d3bf98e9f33::t_399a8ed102fd7e 115-155
+resources/views/landing.blade.php
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 18
+resources/views/connections/index.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+config/services.php
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 50-53
+resources/views/home.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 3-4
+resources/views/layouts/app.blade.php
+  s_091124278492d5::t_6f1988ff7dc177 7
+  s_5b7d3bf98e9f33::t_a4d75aaafba3df 13-15,75-83
+vite.config.js
+  s_9a2dc5b05388d2::t_48e1bc8780cf2c 9-15
+app/Workflows/ConveyorModule.php
+  s_5b7d3bf98e9f33::t_f4b4dcae00dc14 44
+packages/integration-hub-metrics/src/Rollups.php
+  s_5b7d3bf98e9f33::t_53404e12a8fab3 1-18,20-21,23-31,33-38,40,51-54,56-155
+  s_5b7d3bf98e9f33::t_8d15159ef203e6 19,22,32,39,41-50,55
+app/Workflows/SupervisorModuleDispatcher.php
+  s_5b7d3bf98e9f33::t_e7f067f4fe6e1e 25
+tests/Feature/PageTitleTest.php
+  s_dc4f169a06601c::t_7b3f49e85b1c8f 1-2,7,69
+  s_091124278492d5::t_330cb68e8a9f8d 3-6,8-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.71",
+  "base_commit_sha": "e0707ee0e0661806ebbd901ae96c46089a80a556",
+  "prompts": {},
+  "sessions": {
+    "s_091124278492d5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f5f-dc91-7331-a556-7463ab86bdb3",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 53462,
+          "output_tokens": 4325,
+          "cache_read_tokens": 520461,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 13,
+          "turns": 2,
+          "ai_wall_ms": 125667,
+          "first_ts": "2026-12-16T15:02:16.087Z",
+          "last_ts": "2026-12-16T15:04:36.452Z",
+          "session_total_output_tokens": 4325
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 11,
+          "result_chars": 161018,
+          "result_input_tokens": 43784,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 3949
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 33,
+          "result_input_tokens": 121,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 96
+        }
+      ],
+      "context_at_start_tokens": 20660,
+      "accepted_lines": 108,
+      "overridden_lines": 0
+    },
+    "s_5b7d3bf98e9f33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f3f-5291-7421-ac37-11e3a6734df9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 184987,
+          "output_tokens": 53213,
+          "cache_read_tokens": 10980570,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 88,
+          "turns": 3,
+          "ai_wall_ms": 1382541,
+          "first_ts": "2026-12-16T14:27:47.881Z",
+          "last_ts": "2026-12-16T14:55:31.333Z",
+          "session_total_output_tokens": 53213
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 72,
+          "result_chars": 472506,
+          "result_input_tokens": 167475,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 49137
+        },
+        {
+          "tool": "followup_task",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 0,
+          "result_input_tokens": 133,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 117
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 35,
+          "result_input_tokens": 135,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 109
+        },
+        {
+          "tool": "wait",
+          "model": "gpt-6.3-astra",
+          "calls": 12,
+          "result_chars": 12880,
+          "result_input_tokens": 4891,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 941
+        }
+      ],
+      "context_at_start_tokens": 20701,
+      "accepted_lines": 1434,
+      "overridden_lines": 1
+    },
+    "s_9a2dc5b05388d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f30-69cc-7053-bafb-5b89234a9a34",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "usage": [
+        {
+          "model": "gpt-6.3-astra",
+          "input_tokens": 62739,
+          "output_tokens": 6673,
+          "cache_read_tokens": 1039707,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 0,
+          "assistant_messages": 21,
+          "turns": 4,
+          "ai_wall_ms": 196275,
+          "first_ts": "2026-12-16T14:10:46.370Z",
+          "last_ts": "2026-12-16T14:14:23.692Z",
+          "session_total_output_tokens": 6673
+        }
+      ],
+      "tools": [
+        {
+          "tool": "exec",
+          "model": "gpt-6.3-astra",
+          "calls": 17,
+          "result_chars": 174062,
+          "result_input_tokens": 52969,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 6431
+        },
+        {
+          "tool": "request_user_input_async",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 17,
+          "result_input_tokens": 160,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 139
+        },
+        {
+          "tool": "spawn_agent",
+          "model": "gpt-6.3-astra",
+          "calls": 1,
+          "result_chars": 35,
+          "result_input_tokens": 127,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 0,
+          "call_output_tokens": 101
+        }
+      ],
+      "context_at_start_tokens": 20663,
+      "accepted_lines": 65,
+      "overridden_lines": 0
+    },
+    "s_dc4f169a06601c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a27f5f-dc91-7331-a556-7463ab86bdb3",
+        "model": "unknown"
+      },
+      "human_author": "SergioMadness <madness.sergio@gmail.com>",
+      "accepted_lines": 4,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "84cb1916-2123-4a4a-bdae-204439676f0a"
+}
